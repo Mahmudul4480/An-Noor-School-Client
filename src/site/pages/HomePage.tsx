@@ -9,7 +9,7 @@ import {
   departmentsPage,
   facilities,
   home,
-  moments,
+  pathMoments,
   noticesPage,
   programs,
   seo,
@@ -224,7 +224,7 @@ export default function HomePage() {
               {home.pathGalleryTitleBn}
             </p>
             <div className="mt-4 grid grid-cols-2 gap-3">
-              {moments.slice(0, 4).map((photo, index) => (
+              {pathMoments.map((photo, index) => (
                 <Link
                   key={photo.id}
                   to="/gallery"
