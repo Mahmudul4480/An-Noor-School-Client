@@ -482,7 +482,7 @@ export const heroSlides: HeroSlide[] = [
     alt: 'Children play on see-saws and rockers in the indoor play zone, under a sign that reads Play, Learn, Grow Together.',
     width: 1920,
     height: 1080,
-    objectPosition: 'center 20%',
+    objectPosition: 'center top',
     label: 'Play zone',
   },
   {
