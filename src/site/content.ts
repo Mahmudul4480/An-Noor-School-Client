@@ -204,13 +204,6 @@ export const programs: Program[] = [
     titleBn: 'আরবি',
     text: 'Arabic, so recitation can grow into reading — at the pace each class can hold, from the early years upward.',
   },
-  {
-    id: 'islamic',
-    title: 'Islamic studies',
-    titleAr: 'الدراسات الإسلامية',
-    titleBn: 'ইসলামিক স্টাডিজ',
-    text: 'Worship, character, and adab sit beside the rest of the school day — the moral foundation the crest already names.',
-  },
 ];
 
 export type DepartmentNews = {
@@ -596,7 +589,7 @@ export const home = {
   programsKickerBn: 'পাঠ',
   programsTitle: 'Our departments, one school day',
   programsText:
-    'English, Bangla, Hifz, Arabic, and Islamic studies are not extras pasted on at the end. They are how An-Noor describes its education, next to the national curriculum in the English version.',
+    'English, Bangla, Hifz, and Arabic are not extras pasted on at the end. They are how An-Noor describes its education, next to the national curriculum in the English version.',
   pathKicker: 'A child’s path',
   pathKickerBn: 'পথ',
   pathTitle: 'From the first classroom to Class 7',
