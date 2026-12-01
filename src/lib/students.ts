@@ -15,6 +15,7 @@ import { isDemoLoginEnabled } from './auth';
 import { fetchGuardianByMobile, normalizeMobile } from './guardians';
 import type { Student } from '../types';
 import { updateRosterStatus, upsertRosterEntries } from './teacherAccess';
+import { maxSequence, nextSequence } from './counters';
 
 const mirror = (p: Promise<void>) => p.catch((e) => console.warn('roster sync failed', e));
 
@@ -270,17 +271,28 @@ export async function updateStudentStatus(
   await mirror(updateRosterStatus(studentId, status));
 }
 
-export async function getNextStudentId(academicYear: string): Promise<string> {
+/** Highest existing student number for the year (seeds the transactional counter). */
+export async function studentIdFloor(academicYear: string): Promise<number> {
   const students = await fetchStudents();
-  const prefix = `ANS-${academicYear}-`;
-  const maxSeq = students
-    .map((student) => student.studentId)
-    .filter((id) => id.startsWith(prefix))
-    .map((id) => parseInt(id.slice(prefix.length), 10))
-    .filter((num) => !Number.isNaN(num))
-    .reduce((max, num) => Math.max(max, num), 0);
+  return maxSequence(students.map((student) => student.studentId), studentIdPrefix(academicYear));
+}
 
-  return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
+export function studentIdPrefix(academicYear: string): string {
+  return `ANS-${academicYear}-`;
+}
+
+export function formatStudentId(academicYear: string, seq: number): string {
+  return `${studentIdPrefix(academicYear)}${String(seq).padStart(3, '0')}`;
+}
+
+export function studentCounterName(academicYear: string): string {
+  return `studentId-${academicYear}`;
+}
+
+export async function getNextStudentId(academicYear: string): Promise<string> {
+  const floor = await studentIdFloor(academicYear);
+  const seq = await nextSequence(studentCounterName(academicYear), floor);
+  return formatStudentId(academicYear, seq);
 }
 
 export function filterStudents(students: Student[], searchTerm: string): Student[] {

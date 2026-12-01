@@ -384,14 +384,9 @@ export function validateDiscount(
 export async function getNextFormSerial(academicYear: string): Promise<string> {
   const admissions = await fetchAdmissions();
   const prefix = `FORM-${academicYear}-`;
-  const maxSeq = admissions
-    .map((a) => a.formSerial)
-    .filter((serial) => serial.startsWith(prefix))
-    .map((serial) => parseInt(serial.slice(prefix.length), 10))
-    .filter((num) => !Number.isNaN(num))
-    .reduce((max, num) => Math.max(max, num), 0);
-
-  return `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
+  const floor = maxSequence(admissions.map((a) => a.formSerial), prefix);
+  const seq = await nextSequence(`formSerial-${academicYear}`, floor);
+  return `${prefix}${String(seq).padStart(4, '0')}`;
 }
 
 /* ---------------- Scanned form upload ---------------- */

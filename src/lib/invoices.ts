@@ -14,6 +14,7 @@ import { isDemoLoginEnabled, waitForAuthUser } from './auth';
 import { fetchAllFeeStructures, resolveClassFeeItems, tuitionFromItems } from './admissions';
 import { ONLINE_PAYMENT_ACCOUNT_ID, recordCollection } from './ledger';
 import { fetchStudents } from './students';
+import { maxSequence, nextSequence } from './counters';
 import { omitUndefined, toIsoString } from './utils';
 import type {
   InvoiceLineItem,
@@ -153,14 +154,9 @@ async function generateInvoiceNumber(billingMonth: string): Promise<string> {
   const invoices = await fetchInvoices({ billingMonth });
   const monthKey = billingMonth.replace('-', '');
   const prefix = `INV-${monthKey}-`;
-  const maxSeq = invoices
-    .map((invoice) => invoice.invoiceNumber)
-    .filter((number) => number.startsWith(prefix))
-    .map((number) => parseInt(number.slice(prefix.length), 10))
-    .filter((num) => !Number.isNaN(num))
-    .reduce((max, num) => Math.max(max, num), 0);
-
-  return `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
+  const floor = maxSequence(invoices.map((invoice) => invoice.invoiceNumber), prefix);
+  const seq = await nextSequence(`invoice-${monthKey}`, floor);
+  return `${prefix}${String(seq).padStart(4, '0')}`;
 }
 
 function generateReceiptNumber(): string {
