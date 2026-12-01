@@ -20,7 +20,7 @@ import { Seo } from '../seo';
 import { DeptIcon } from '../components/DeptIcon';
 import { FacilityPhotoCard } from '../components/FacilityCards';
 import { HeroSlideshow } from '../components/HeroSlideshow';
-import { InquiryForm } from '../components/InquiryForm';
+import { AdmissionFormDownload } from '../components/AdmissionFormDownload';
 import { MomentsCarousel } from '../components/MomentsCarousel';
 import { useReducedMotion, motion } from 'motion/react';
 import { BlobFrame, HoverCard, JoyLink, SoftCard, Sticker } from '../components/kit';
@@ -35,6 +35,7 @@ const programArt: Record<string, { border: string; wash: string }> = {
   hifz: { border: 'border-leaf', wash: 'from-[#DDF3E6]' },
   arabic: { border: 'border-sky', wash: 'from-[#DCEFFD]' },
   english: { border: 'border-orange', wash: 'from-[#FFE6C7]' },
+  bangla: { border: 'border-coral', wash: 'from-[#FFE4E1]' },
 };
 export default function HomePage() {
   const reduce = useReducedMotion();
@@ -122,7 +123,7 @@ export default function HomePage() {
           {programs.map((program, index) => {
             const look = programArt[program.id] ?? programArt.english;
             return (
-              <div key={program.id} className="h-full">
+              <div key={program.id} className={`h-full ${programs.length % 2 === 1 && index === programs.length - 1 ? 'sm:col-span-2' : ''}`}>
               <Reveal className="h-full" delay={index * 0.08}>
               <Link to={`/departments/${program.id}`} className="block h-full rounded-[28px]">
               <HoverCard className={`flex h-full flex-col rounded-[28px] border-2 bg-gradient-to-br to-white p-6 shadow-[0_10px_26px_rgba(42,44,137,0.10)] ${look.border} ${look.wash}`}>
@@ -264,7 +265,7 @@ export default function HomePage() {
         </h2>
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-navy-deep/75">{home.campusText}</p>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {facilities.spots.map((item) => (
+          {facilities.spots.slice(0, 6).map((item) => (
             <div key={item.id} className="h-full">
               <FacilityPhotoCard item={item} linked heading="h3" />
             </div>
@@ -357,7 +358,7 @@ export default function HomePage() {
           <SoftCard accent="orange">
             <h3 className="text-2xl font-semibold text-navy-deep">{admission.formTitle}</h3>
             <div className="mt-3">
-              <InquiryForm />
+              <AdmissionFormDownload />
             </div>
           </SoftCard>
         </div>

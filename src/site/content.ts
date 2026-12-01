@@ -14,7 +14,7 @@ export const site = {
   tagline: 'Committed to building a moral foundation',
   taglineBn: 'নৈতিক ভিত্তি গড়ে তুলতে প্রতিশ্রুতিবদ্ধ',
   established: 2023,
-  sessionLabel: 'Admission Open 2027',
+  sessionLabel: 'Admission Opens For 2027',
   sessionShort: '2027',
   email: 'annoorinternationalschool@gmail.com',
   /** Office line. Shown on tel: links and the WhatsApp inquiry button. */
@@ -35,6 +35,10 @@ export const site = {
     mapEmbed: 'https://www.google.com/maps?q=22.3485787,91.8356579&z=16&output=embed',
   },
   facebook: 'https://facebook.com/An.Noor.International.School',
+  /** The school's YouTube channel (handle confirmed on youtube.com, 1 Dec 2026). */
+  youtube: 'https://www.youtube.com/@ANIS...An-Noor',
+  /** Printable admission form. Families download it, fill it by hand, and bring it to the office. */
+  admissionFormPdf: '/site/admission-form.pdf',
   /**
    * TODO: set a preferred canonical origin (https://example.com, no trailing slash)
    * if it should differ from the address visitors are actually using.
@@ -88,7 +92,7 @@ export const seo = {
     path: '/',
     title: 'An-Noor International School · Chattogram',
     description:
-      'An-Noor International School in Chattogram offers English and Arabic based education, Islamic values, and modern academics from Play to Class 7, with a Hifz department. Admission Open 2027.',
+      'An-Noor International School in Chattogram offers English and Arabic based education, Islamic values, and modern academics from Play to Class 7, with a Hifz department. Admission Opens For 2027.',
   },
   about: {
     path: '/about',
@@ -104,9 +108,9 @@ export const seo = {
   },
   admission: {
     path: '/admission',
-    title: 'Admission Open 2027 · An-Noor International School',
+    title: 'Admission Opens For 2027 · An-Noor International School',
     description:
-      'Admission Open 2027 at An-Noor International School, Chattogram. Inquire for Play through Class 7.',
+      'Admission Opens For 2027 at An-Noor International School, Chattogram. Download the admission form for Play through Class 7.',
   },
   facilities: {
     path: '/facilities',
@@ -124,13 +128,13 @@ export const seo = {
     path: '/notices',
     title: 'Notices & events · An-Noor International School',
     description:
-      'School notices, events, and the academic calendar for An-Noor International School. Admission Open 2027.',
+      'School notices, events, and the academic calendar for An-Noor International School. Admission Opens For 2027.',
   },
   gallery: {
     path: '/gallery',
     title: 'Gallery · An-Noor International School',
     description:
-      'Photographs from An-Noor International School — tree planting, a vegetables display, science fair and prize giving, sports, meetings, teacher training, and classroom life.',
+      'Photographs from An-Noor International School — salah and Hifz, classroom life, the play zone, tiffin time, tree planting, science fair and prize giving, sports, and more.',
   },
   contact: {
     path: '/contact',
@@ -173,11 +177,18 @@ export type Program = {
 
 export const programs: Program[] = [
   {
-    id: 'islamic',
-    title: 'Islamic studies',
-    titleAr: 'الدراسات الإسلامية',
-    titleBn: 'ইসলামিক স্টাডিজ',
-    text: 'Worship, character, and adab sit beside the rest of the school day — the moral foundation the crest already names.',
+    id: 'english',
+    title: 'English',
+    titleAr: 'الإنجليزية',
+    titleBn: 'ইংরেজি',
+    text: 'English is both a subject and the language of the national curriculum here: reading, writing, and clear speech.',
+  },
+  {
+    id: 'bangla',
+    title: 'Bangla',
+    titleAr: 'البنغالية',
+    titleBn: 'বাংলা',
+    text: 'Bangla, the mother tongue, read and written with care — so children speak, read, and write their own language well.',
   },
   {
     id: 'hifz',
@@ -193,18 +204,11 @@ export const programs: Program[] = [
     titleBn: 'আরবি',
     text: 'Arabic, so recitation can grow into reading — at the pace each class can hold, from the early years upward.',
   },
-  {
-    id: 'english',
-    title: 'English',
-    titleAr: 'الإنجليزية',
-    titleBn: 'ইংরেজি',
-    text: 'English is both a subject and the language of the national curriculum here: reading, writing, and clear speech.',
-  },
 ];
 
 export type DepartmentNews = {
   id: string;
-  /** A programme id: 'islamic' | 'hifz' | 'arabic' | 'english'. */
+  /** A programme id: 'english' | 'bangla' | 'hifz' | 'arabic' | 'islamic'. */
   department: string;
   date: string;
   title: string;
@@ -240,7 +244,15 @@ export type ClassBand = {
   stage: string;
   sections: string[];
   text: string;
+  /** A real school photograph shown on the class card. Matched by us, not labelled by the school. */
+  photo?: { src: string; srcSet: string; alt: string };
 };
+
+const classPhoto = (file: string, alt: string) => ({
+  src: `/site/photos/${file}.webp`,
+  srcSet: `/site/photos/sm/${file}.webp 640w, /site/photos/${file}.webp 960w`,
+  alt,
+});
 
 export const classes: ClassBand[] = [
   {
@@ -249,6 +261,7 @@ export const classes: ClassBand[] = [
     stage: 'Early years',
     sections: ['Rawdah', 'Nabat'],
     text: 'The first step in. Children settle through play, routine, and the sounds of Arabic and English, with plenty of care around them.',
+    photo: classPhoto('class-play', 'Young children sliding down a red slide in the play zone.'),
   },
   {
     id: 'nursery',
@@ -256,6 +269,7 @@ export const classes: ClassBand[] = [
     stage: 'Early years',
     sections: ['Alwan', 'Qamar'],
     text: 'Stories, colours, early letters and numbers, and short surahs — still a gentle day, with school habits beginning to hold.',
+    photo: classPhoto('class-nursery', 'Small children smiling in a ball pool full of coloured balls.'),
   },
   {
     id: 'kg',
@@ -263,6 +277,7 @@ export const classes: ClassBand[] = [
     stage: 'Early years',
     sections: ['Marwa', 'Taqwa'],
     text: 'Readiness for Class 1: more confidence in speaking and early reading, and a full school-day rhythm.',
+    photo: classPhoto('class-kg', 'Young children standing in a circle in a room decorated with a KG display.'),
   },
   {
     id: 'c1',
@@ -270,6 +285,7 @@ export const classes: ClassBand[] = [
     stage: 'Primary',
     sections: [],
     text: 'The primary years begin. The national curriculum in the English version, with Islamic studies, Arabic, and Hifz beside it.',
+    photo: classPhoto('class-1', 'Boys working at a yellow desk while a teacher in a hijab leans in to help.'),
   },
   {
     id: 'c2',
@@ -277,6 +293,7 @@ export const classes: ClassBand[] = [
     stage: 'Primary',
     sections: [],
     text: 'Reading and number work deepen, and the habits of a primary classroom take root.',
+    photo: classPhoto('class-2', 'Girls in white hijabs doing an activity at yellow desks, with a teacher beside them.'),
   },
   {
     id: 'c3',
@@ -284,6 +301,7 @@ export const classes: ClassBand[] = [
     stage: 'Primary',
     sections: [],
     text: 'A fuller primary day — subjects widen, and children are expected to work with more independence.',
+    photo: classPhoto('class-3', 'Children seated around round tables in a bright classroom, facing a screen.'),
   },
   {
     id: 'c4',
@@ -291,6 +309,7 @@ export const classes: ClassBand[] = [
     stage: 'Primary',
     sections: [],
     text: 'Stronger writing, clearer reasoning, and steady Qur’an and Arabic practice through the week.',
+    photo: classPhoto('class-4', 'Girls in hijab seated at desks watching a lesson on a projector screen.'),
   },
   {
     id: 'c5',
@@ -298,6 +317,7 @@ export const classes: ClassBand[] = [
     stage: 'Primary',
     sections: [],
     text: 'The upper primary year before Class 6, with more demand in both the curriculum and character.',
+    photo: classPhoto('class-5', 'Boys at a row of desks in a classroom, some in white caps.'),
   },
   {
     id: 'c6',
@@ -305,6 +325,7 @@ export const classes: ClassBand[] = [
     stage: 'Primary',
     sections: [],
     text: 'The same blend continues — national curriculum, English version, with Islamic studies, Arabic, and Hifz.',
+    photo: classPhoto('class-6', 'Girls in hijab seated in a classroom, facing a screen and their teacher.'),
   },
   {
     // TODO: confirm the Class 7 description with the school.
@@ -313,6 +334,7 @@ export const classes: ClassBand[] = [
     stage: 'Primary',
     sections: [],
     text: 'The senior class of the school. The same blend — national curriculum, English version, with Islamic studies, Arabic, and Hifz.',
+    photo: classPhoto('class-7', 'Older boys standing together holding their papers in front of a whiteboard.'),
   },
 ];
 
@@ -427,28 +449,69 @@ export const heroSlides: HeroSlide[] = [
     label: 'School building',
   },
   {
-    id: 'classroom',
-    src: '/site/photos/hero-classroom-colorful.webp',
-    srcSet: '/site/photos/sm/hero-classroom-colorful.webp 960w, /site/photos/hero-classroom-colorful.webp 1920w',
-    alt: 'Children in green and white uniforms sit on yellow and red chairs with their hands raised, in a classroom with drawings on the walls.',
+    id: 'hifz',
+    src: '/site/photos/hero-real-hifz.webp',
+    srcSet: '/site/photos/sm/hero-real-hifz.webp 960w, /site/photos/hero-real-hifz.webp 1920w',
+    alt: 'Boys in white caps read the Qur’an on wooden stands, seated on a blue carpet with their teacher.',
     width: 1920,
     height: 1080,
-    objectPosition: 'center 36%',
+    objectPosition: 'center 50%',
+    label: 'Hifz',
+  },
+  {
+    id: 'classroom',
+    src: '/site/photos/hero-real-classroom.webp',
+    srcSet: '/site/photos/sm/hero-real-classroom.webp 960w, /site/photos/hero-real-classroom.webp 1920w',
+    alt: 'Children in uniform raise their hands in a bright classroom with drawings on the walls.',
+    width: 1920,
+    height: 1080,
+    objectPosition: 'center 40%',
     label: 'Classroom',
   },
   {
-    id: 'dua',
-    src: '/site/photos/hero-dua-quran-session.webp',
-    srcSet: '/site/photos/sm/hero-dua-quran-session.webp 960w, /site/photos/hero-dua-quran-session.webp 1920w',
-    alt: 'A man in a grey tunic and white cap kneels on a blue carpet with his hands raised, while girls in white sit along the wall.',
+    id: 'play',
+    src: '/site/photos/hero-real-play-zone.webp',
+    srcSet: '/site/photos/sm/hero-real-play-zone.webp 960w, /site/photos/hero-real-play-zone.webp 1920w',
+    alt: 'Children play on see-saws and rockers in the indoor play zone, under a sign that reads Play, Learn, Grow Together.',
     width: 1920,
     height: 1080,
-    objectPosition: 'center 58%',
-    label: 'A gathering on the carpet',
+    objectPosition: 'center top',
+    label: 'Play zone',
+  },
+  {
+    id: 'assembly',
+    src: '/site/photos/hero-real-assembly.webp',
+    srcSet: '/site/photos/sm/hero-real-assembly.webp 960w, /site/photos/hero-real-assembly.webp 1920w',
+    alt: 'Rows of children in uniform stretch their arms in the school hall, led by a teacher in a white cap.',
+    width: 1920,
+    height: 1080,
+    objectPosition: 'center 55%',
+    label: 'Assembly',
   },
 ];
 
+const realMoment = (id: string, file: string, alt: string, caption: string): Photo => ({
+  id,
+  src: `/site/photos/${file}.webp`,
+  alt,
+  caption,
+  width: 1200,
+  height: 900,
+  category: 'people',
+});
+
+/** Home page moments: the school's own recent photographs, plus the annual sports day. */
 export const moments: Photo[] = [
+  realMoment('m-hifz', 'real-hifz-01', 'Boys in white caps read the Qur’an on wooden stands, seated on a blue carpet with their teacher.', 'Hifz class'),
+  realMoment('m-sadaqah', 'real-sadaqah-01', 'Boys hold up coins and notes around a table with a box labelled Sadaqah Box.', 'Giving sadaqah'),
+  realMoment('m-play', 'real-play-01', 'Children on see-saws and rockers under a sign reading Play, Learn, Grow Together.', 'Play zone'),
+  realMoment('m-class', 'real-class-02', 'Children at red desks hold up their drawings, with a teacher standing among them.', 'Showing their drawings'),
+  realMoment('m-salah', 'real-salah-01', 'Boys in white caps bow in prayer on a blue carpet, led by a man on a prayer mat.', 'Salah together'),
+  photos.sports,
+];
+
+/** Staff gatherings, shown on the Teachers page. */
+export const teacherMoments: Photo[] = [
   photos.office,
   photos.sports,
   photos.pitha,
@@ -524,9 +587,9 @@ export const home = {
   secondaryCta: 'The school',
   programsKicker: 'What the day holds',
   programsKickerBn: 'পাঠ',
-  programsTitle: 'Four strands, one school day',
+  programsTitle: 'Our departments, one school day',
   programsText:
-    'Islamic studies, Hifz, Arabic, and English are not extras pasted on at the end. They are how An-Noor describes its education, next to the national curriculum in the English version.',
+    'English, Bangla, Hifz, and Arabic are not extras pasted on at the end. They are how An-Noor describes its education, next to the national curriculum in the English version.',
   pathKicker: 'A child’s path',
   pathKickerBn: 'পথ',
   pathTitle: 'From the first classroom to Class 7',
@@ -537,7 +600,7 @@ export const home = {
   campusKicker: 'Facilities',
   campusTitle: 'Rooms at the school',
   campusText:
-    'Classrooms, the early years room, the multipurpose hall, the seminar hall, and the Hifz program.',
+    'Classrooms, the early years room, the multipurpose hall, the seminar hall, the Hifz program, and the play zone.',
   campusCta: 'All facilities',
   pathGalleryTitle: 'School life in pictures',
   pathGalleryTitleBn: 'ছবিতে স্কুল',
@@ -552,10 +615,10 @@ export const home = {
   // TODO: replace with Fatema Sultana Moona's own message. Do not present drafted sentences as her quotation.
   principalNote:
     'A message in the Principal’s own words will be published here. The portrait is hers; the sentences should be too.',
-  admissionKicker: 'Admission Open 2027',
-  admissionTitle: 'Admission is open',
+  admissionKicker: 'Admission Opens For 2027',
+  admissionTitle: 'Admission Opens For 2027',
   admissionText:
-    'Families may inquire now for Play through Class 7. The form below opens WhatsApp to the office. It is not stored on this website.',
+    'Families may apply for Play through Class 7. Download the admission form, fill it in by hand, and bring it to the school office.',
 };
 
 /**
@@ -598,6 +661,11 @@ export const about = {
   leadershipText: 'Two names the school has asked us to carry. Biographies will lengthen when they are written by the people themselves.',
   // TODO: add Md. Kamruzzaman's short biography when the school provides it.
   partnerNote: 'A short biography will be added when the school provides it.',
+  boardTitle: 'Board of Directors',
+  boardTitleBn: 'পরিচালনা পর্ষদ',
+  // TODO: add each director's name, role, and photograph when the school provides them. Do not guess names.
+  boardText:
+    'The members of the Board of Directors, with their names and roles, will be listed here when the school provides them.',
 };
 
 export type JourneyMilestone = {
@@ -655,8 +723,8 @@ export const journey = {
     {
       no: '05',
       year: '2027',
-      title: 'Admission is open',
-      text: 'Families can inquire now for Play through Class 7. The next chapter is the one they will write with the school.',
+      title: 'Admission Opens For 2027',
+      text: 'Families can apply now for Play through Class 7. The next chapter is the one they will write with the school.',
       placeholder: false,
     },
   ] as JourneyMilestone[],
@@ -666,7 +734,7 @@ export const academics = {
   kicker: 'Academics',
   title: 'Play to Class 7, in English and Arabic',
   titleBn: 'প্লে থেকে সপ্তম শ্রেণি',
-  lede: 'Play, Nursery, KG, and Class 1 to 7. Six named sections in the early years. Islamic studies, Hifz, Arabic, and English running with the national curriculum.',
+  lede: 'Play, Nursery, KG, and Class 1 to 7. Six named sections in the early years. English, Bangla, Hifz, Arabic, and Islamic studies running with the national curriculum.',
   bannerTitle: 'As the school writes it on the building',
   classesTitle: 'Classes and sections',
   classesText: 'Play, Nursery, and KG each have two sections. Class 1 to Class 7 are listed as single classes.',
@@ -676,23 +744,23 @@ export const academics = {
 
 export const admission = {
   kicker: 'Admission',
-  title: 'Admission Open 2027',
+  title: 'Admission Opens For 2027',
   titleBn: 'ভর্তি চলছে',
-  lede: 'Inquire for a place from Play through Class 7. The office confirms the next step — a visit, a form, the papers they actually need.',
+  lede: 'Apply for a place from Play through Class 7. Download the admission form, fill it in, and bring it to the office with the papers listed below.',
   // TODO: replace these steps with the office's exact admission procedure.
   stepsTitle: 'How to begin',
   stepsNote: 'An outline so families know where to start. The office’s exact procedure replaces this when they confirm it.',
   steps: [
-    { title: 'Inquire', text: 'Send the form on this page, or come to the campus. Tell us the class you have in mind.' },
+    { title: 'Download', text: 'Download the admission form (PDF) from this page and print it, or collect a copy from the office.' },
     { title: 'Visit', text: 'See the building and meet the office. Bring the child if you can.' },
-    { title: 'Form', text: 'Collect the admission form from the office and complete it with the guardian’s details.' },
+    { title: 'Form', text: 'Complete the admission form by hand with the child’s and guardian’s details, and sign it.' },
     { title: 'Papers', text: 'Bring the documents the office asks for. The list below is a draft, not a final demand.' },
     { title: 'Confirmation', text: 'The school confirms whether a place is offered, and what happens next.' },
   ],
   // TODO: replace with the office's official document checklist.
   documentsTitle: 'Documents to prepare',
   documentsNote:
-    'A draft so families can start gathering papers. The office will confirm the final list. Do not treat a missing paper here as a reason you cannot inquire.',
+    'A draft so families can start gathering papers. The office will confirm the final list. Do not treat a missing paper here as a reason you cannot apply.',
   documents: [
     'Child’s birth certificate',
     'Recent passport-size photographs of the child',
@@ -701,10 +769,12 @@ export const admission = {
   ],
   feesTitle: 'Fees',
   feesHidden:
-    'The fee schedule will be published on this page after the school confirms the figures. Until then, ask the office — the inquiry form reaches them directly.',
+    'The fee schedule will be published on this page after the school confirms the figures. Until then, ask the office by phone or email.',
   feesVisibleNote: 'Figures published at the school’s confirmation. Ask the office before you pay anyone.',
-  formTitle: 'Send an inquiry',
-  formText: 'Nothing is saved on this website. Submitting opens WhatsApp if a school number is set, otherwise your email app, with the message already written.',
+  formTitle: 'Admission form',
+  formText: 'There is no online form. Download the admission form (PDF), print it, fill it in by hand, and bring it to the school office with the documents listed on this page.',
+  formCta: 'Download Admission Form (PDF)',
+  formMeta: 'PDF · A4 · 2 pages',
 };
 
 export type FeeRow = {
@@ -750,7 +820,7 @@ export const facilities = {
   kicker: 'Facilities',
   title: 'A campus you can already see',
   titleBn: 'ক্যাম্পাস',
-  lede: 'Photographs of the classrooms, the early years room, the multipurpose hall, and the seminar hall. Hifz, the play area, CCTV, and the library are named here; a picture is shown only where we have one.',
+  lede: 'Photographs of the classrooms, the early years room, the multipurpose hall, the seminar hall, the Hifz program, and the play zone. CCTV and the library are named here; a picture is shown only where we have one.',
   spots: [
     {
       id: 'building',
@@ -769,11 +839,11 @@ export const facilities = {
       title: 'Classrooms',
       text: 'Classrooms with desks for lessons.',
       photo: {
-        ...facilitySrc('facilities-classroom-yellow-desks'),
-        alt: 'Children writing at yellow desks in a classroom, with a teacher standing beside them.',
+        ...facilitySrc('facilities-real-classroom'),
+        alt: 'Children seated at yellow desks in a classroom with a whiteboard, wall displays, and ceiling fans.',
         width: 1200,
         height: 800,
-        objectPosition: 'center 22%',
+        objectPosition: 'center 45%',
       },
     },
     {
@@ -781,11 +851,11 @@ export const facilities = {
       title: 'Early years',
       text: 'The early years room.',
       photo: {
-        ...facilitySrc('facilities-colorful-classroom'),
-        alt: 'Young children in green and white uniforms sit on yellow and red chairs with their hands raised, in a classroom with drawings on the walls.',
+        ...facilitySrc('facilities-real-early-years'),
+        alt: 'Young children at small red and yellow chairs in a colourful early years room, with a teacher nearby.',
         width: 1200,
         height: 800,
-        objectPosition: 'center 32%',
+        objectPosition: 'center 45%',
       },
     },
     {
@@ -793,11 +863,35 @@ export const facilities = {
       title: 'Multipurpose hall',
       text: 'The multipurpose hall.',
       photo: {
-        ...facilitySrc('facilities-multipurpose-hall'),
-        alt: 'A large room with people seated on a blue carpet and a person standing at the front.',
+        ...facilitySrc('facilities-real-hall'),
+        alt: 'Children in uniform gathered in the wide multipurpose hall with teachers standing among them.',
         width: 1200,
         height: 800,
-        objectPosition: 'center 42%',
+        objectPosition: 'center 45%',
+      },
+    },
+    {
+      id: 'hifz',
+      title: 'Hifz program',
+      text: 'A Hifz program, alongside the classes.',
+      photo: {
+        ...facilitySrc('facilities-real-hifz'),
+        alt: 'Boys in white caps read the Qur’an on low wooden desks, seated on a blue carpet with their teacher.',
+        width: 1200,
+        height: 800,
+        objectPosition: 'center 45%',
+      },
+    },
+    {
+      id: 'play',
+      title: 'Safe Play Zone',
+      text: 'A play area at the school, with see-saws, rockers, slides, and a ball pool.',
+      photo: {
+        ...facilitySrc('facilities-real-play-zone'),
+        alt: 'Children on see-saws and rockers on green flooring in the indoor play zone.',
+        width: 1200,
+        height: 800,
+        objectPosition: 'center 45%',
       },
     },
     {
@@ -812,24 +906,10 @@ export const facilities = {
         objectPosition: 'center 28%',
       },
     },
-    {
-      id: 'hifz',
-      title: 'Hifz program',
-      text: 'A Hifz program, alongside the classes.',
-      photo: {
-        src: '/site/photos/hero-dua-quran-session.webp',
-        srcSet: '/site/photos/sm/hero-dua-quran-session.webp 960w, /site/photos/hero-dua-quran-session.webp 1920w',
-        alt: 'A man in a grey tunic and white cap kneels on a blue carpet with his hands raised, while girls in white sit along the wall.',
-        width: 1920,
-        height: 1080,
-        objectPosition: 'center center',
-      },
-    },
   ] as FacilitySpot[],
   namedTitle: 'Also on campus',
   namedText: 'Named here without a photograph.',
   named: [
-    { id: 'play', title: 'Safe Play Zone', text: 'A play area at the school.' },
     { id: 'cctv', title: 'CCTV', text: 'CCTV on campus.' },
     { id: 'library', title: 'Library', text: 'A school library.' },
   ] as FacilitySpot[],
@@ -841,9 +921,9 @@ export const teachersPage = {
   titleBn: 'শিক্ষকমণ্ডলী',
   lede: 'The Principal is named. The wider faculty directory is not ready to publish — the photographs below are real gatherings, without invented names.',
   // TODO: publish the faculty directory (name, role, class or subject, photograph) when the school provides it.
-  directoryTitle: 'Faculty directory',
+  directoryTitle: 'Our teachers',
   directoryNote:
-    'Names, subjects, and class teachers will be listed here when the school provides the directory. Until then, no name on this page is guessed.',
+    'Each teacher’s photograph, name, and subject will be shown here when the school provides them. Until then, no name on this page is guessed.',
   galleryTitle: 'Together',
 };
 
@@ -859,13 +939,13 @@ export const noticesPage = {
   kicker: 'Notices & events',
   title: 'What families need to know',
   titleBn: 'নোটিশ ও ইভেন্ট',
-  lede: 'Admission Open 2027 is the notice we can publish today. Further notices, events, and calendar dates wait on the school.',
+  lede: 'Admission Opens For 2027 is the notice we can publish today. Further notices, events, and calendar dates wait on the school.',
   notices: [
     {
       id: 'admission-2026',
-      title: 'Admission Open 2027',
+      title: 'Admission Opens For 2027',
       date: 'Current',
-      body: 'Families may inquire for Play through Class 7. Use the inquiry form, or write to the school email. The office confirms documents and, once approved for the website, fees.',
+      body: 'Families may apply for Play through Class 7. Download the admission form from the Admission page, or write to the school email. The office confirms documents and, once approved for the website, fees.',
       href: '/admission',
     },
   ] as Notice[],
@@ -892,6 +972,10 @@ export const noticesPage = {
 };
 
 export type GalleryEvent =
+  | 'salah'
+  | 'play'
+  | 'assembly'
+  | 'tiffin'
   | 'tree'
   | 'vegetables'
   | 'science'
@@ -936,21 +1020,76 @@ export const galleryPage = {
   kicker: 'Gallery',
   title: 'The school, in its own pictures',
   titleBn: 'ছবি',
-  lede: 'Photographs from the school: tree planting, the vegetables display, science fair and prize giving, sports, a parent-teacher meeting, teacher training, and classroom life.',
+  lede: 'Photographs from the school: salah and Hifz, classroom life, the play zone, morning exercise, tiffin time, tree planting, the vegetables display, science fair and prize giving, sports, a parent-teacher meeting, and teacher training.',
   filters: [
     { id: 'all', label: 'All' },
+    { id: 'salah', label: 'Salah & Hifz' },
+    { id: 'classroom', label: 'Classroom life' },
+    { id: 'play', label: 'Play zone' },
+    { id: 'assembly', label: 'Assembly & exercise' },
+    { id: 'tiffin', label: 'Tiffin time' },
+    { id: 'school', label: 'School life' },
     { id: 'tree', label: 'Tree Planting' },
     { id: 'vegetables', label: 'Vegetables Display 2024' },
     { id: 'science', label: 'Science Fair & Prize Giving' },
     { id: 'sports', label: 'Sports' },
     { id: 'parents', label: 'Parent-Teacher Meeting' },
     { id: 'training', label: 'Teacher Training' },
-    { id: 'classroom', label: 'Classroom life' },
-    { id: 'school', label: 'School life' },
   ] as { id: 'all' | GalleryEvent; label: string }[],
 };
 
 export const galleryPhotos: GalleryPhoto[] = [
+  galleryFile('salah-01', 'real-salah-01', 1200, 900, 'salah', 'Boys in white caps bow in prayer on a blue carpet, led by a man on a prayer mat.', 'Salah together'),
+  galleryFile('salah-02', 'real-salah-02', 900, 1200, 'salah', 'Children bow in rows on a blue carpet behind a man on a prayer mat, in a bright room.', 'Salah together', 480),
+  galleryFile('salah-03', 'real-salah-03', 1200, 900, 'salah', 'Girls in white hijabs sit in a row on a blue carpet, facing the wall.', 'Girls seated together on the carpet'),
+  galleryFile('wudu-01', 'real-wudu-01', 1200, 900, 'salah', 'A boy in a white cap washes his hands at a basin, with another boy beside him.', 'Wudu before salah'),
+  galleryFile('hifz-01', 'real-hifz-01', 1200, 900, 'salah', 'Boys in white caps read the Qur’an on wooden stands, seated on a blue carpet with their teacher.', 'Hifz class'),
+  galleryFile('hifz-02', 'real-hifz-02', 1200, 900, 'salah', 'Boys in white caps read at low wooden desks on a blue carpet, with a teacher among them.', 'Hifz class'),
+  galleryFile('sadaqah-01', 'real-sadaqah-01', 1200, 900, 'school', 'Boys hold up coins and notes around a table with a box labelled Sadaqah Box.', 'Giving sadaqah'),
+  galleryFile('sadaqah-02', 'real-sadaqah-02', 1200, 900, 'school', 'Boys reach in together to put money into a Sadaqah box on a yellow table.', 'Giving sadaqah'),
+  galleryFile('play-01', 'real-play-01', 1200, 900, 'play', 'Children on see-saws and rockers under a sign reading Play, Learn, Grow Together.', 'Play zone'),
+  galleryFile('play-02', 'real-play-02', 1200, 900, 'play', 'Boys laughing in a ball pool full of coloured balls.', 'Ball pool'),
+  galleryFile('play-03', 'real-play-03', 1200, 900, 'play', 'Small children smiling in a ball pool, with a giraffe drawn on the wall.', 'Ball pool'),
+  galleryFile('play-04', 'real-play-04', 1200, 900, 'play', 'Children coming down a red slide on green flooring.', 'Slide time'),
+  galleryFile('play-05', 'real-play-05', 1200, 900, 'play', 'Children climbing and sitting on a red slide.', 'Slide time'),
+  galleryFile('play-06', 'real-play-06', 1200, 900, 'play', 'Children on see-saws and rockers in the play zone, with a teacher nearby.', 'Play zone'),
+  galleryFile('play-07', 'real-play-07', 1200, 900, 'play', 'Children playing on rockers in the colourful play zone.', 'Play zone'),
+  galleryFile('class-real-01', 'real-class-01', 1200, 900, 'classroom', 'Children in uniform raise their hands in a bright classroom.', 'Hands up in class'),
+  galleryFile('class-real-02', 'real-class-02', 1200, 900, 'classroom', 'Children at red desks hold up their drawings, with a teacher standing among them.', 'Showing their drawings'),
+  galleryFile('class-real-03', 'real-class-03', 1200, 900, 'classroom', 'Girls in white hijabs doing an activity at yellow desks, with a teacher beside them.', 'Classroom life'),
+  galleryFile('class-real-04', 'real-class-04', 1200, 900, 'classroom', 'Girls in white hijabs working at yellow desks in a wide classroom.', 'Classroom life'),
+  galleryFile('class-real-05', 'real-class-05', 1200, 900, 'classroom', 'Girls in hijab seated in a classroom, facing a screen and their teacher.', 'Classroom life'),
+  galleryFile('class-real-06', 'real-class-06', 1200, 900, 'classroom', 'Girls gathered around a table, working on an activity together.', 'Working together'),
+  galleryFile('class-real-07', 'real-class-07', 1200, 900, 'classroom', 'Young children at red and yellow chairs in a colourful classroom.', 'Early years room'),
+  galleryFile('class-real-08', 'real-class-08', 1200, 900, 'classroom', 'Children seated around round tables in a bright classroom, facing a screen.', 'Classroom life'),
+  galleryFile('class-real-09', 'real-class-09', 1200, 900, 'classroom', 'Boys working at a yellow desk while a teacher in a hijab leans in to help.', 'Classroom life'),
+  galleryFile('class-real-10', 'real-class-10', 1200, 900, 'classroom', 'Children at yellow desks in a classroom with a whiteboard and ceiling fans.', 'Classroom life'),
+  galleryFile('class-real-11', 'real-class-11', 1200, 900, 'classroom', 'Boys at a row of desks in a classroom, some in white caps.', 'Classroom life'),
+  galleryFile('class-real-12', 'real-class-12', 1200, 900, 'classroom', 'Girls in hijab seated at desks watching a lesson on a projector screen.', 'Lesson on the screen'),
+  galleryFile('class-real-13', 'real-class-13', 1200, 900, 'classroom', 'Children play with balloons around a red table, with teachers beside them.', 'Balloon activity'),
+  galleryFile('class-real-14', 'real-class-14', 1200, 900, 'classroom', 'Children seen from above, sitting in a circle on the floor.', 'Circle time'),
+  galleryFile('class-real-15', 'real-class-15', 1200, 900, 'classroom', 'Young children standing in a circle in a room decorated with a KG display.', 'KG'),
+  galleryFile('assembly-01', 'real-assembly-01', 1200, 900, 'assembly', 'Rows of children stretch their arms in the school hall, led by a teacher in a white cap.', 'Morning exercise'),
+  galleryFile('assembly-02', 'real-assembly-02', 1200, 900, 'assembly', 'Children in long lines stretch their arms in the wide hall, with teachers watching.', 'Morning exercise'),
+  galleryFile('assembly-03', 'real-assembly-03', 1200, 900, 'assembly', 'Children gathered in the hall with teachers standing among them.', 'In the hall'),
+  galleryFile('assembly-04', 'real-assembly-04', 1200, 900, 'assembly', 'Children in the hall raise their arms, following a teacher in a white cap.', 'Morning exercise'),
+  galleryFile('assembly-05', 'real-assembly-05', 1200, 900, 'assembly', 'Children raise their arms high in the hall, led by two teachers.', 'Morning exercise'),
+  galleryFile('tiffin-01', 'real-tiffin-01', 1200, 900, 'tiffin', 'Three boys smiling over their tiffin at a red table.', 'Tiffin time'),
+  galleryFile('tiffin-02', 'real-tiffin-02', 1200, 900, 'tiffin', 'Girls eating together at a yellow table.', 'Tiffin time'),
+  galleryFile('tiffin-03', 'real-tiffin-03', 1200, 900, 'tiffin', 'Boys sharing tiffin around a red table.', 'Tiffin time'),
+  galleryFile('tiffin-04', 'real-tiffin-04', 1200, 900, 'tiffin', 'Children with lunch boxes and water bottles at a round red table.', 'Tiffin time'),
+  galleryFile('tiffin-05', 'real-tiffin-05', 1200, 900, 'tiffin', 'Girls eating together at a yellow table under a striped wall display.', 'Tiffin time'),
+  galleryFile('tiffin-06', 'real-tiffin-06', 1200, 900, 'tiffin', 'Girls with bowls and bottles at a yellow table.', 'Tiffin time'),
+  galleryFile('arrival-01', 'real-arrival-01', 1200, 900, 'school', 'A man holds a school bag as a child climbs the stairs at the school entrance.', 'Arriving at school'),
+  galleryFile('arrival-02', 'real-arrival-02', 1200, 900, 'school', 'A child and a woman in a hijab walk down a bright corridor with drawings on the wall.', 'In the corridor'),
+  galleryFile('arrival-03', 'real-arrival-03', 1200, 900, 'school', 'Two men, a woman in a niqab, and children standing together in a decorated corridor.', 'Families at school'),
+  galleryFile('arrival-04', 'real-arrival-04', 900, 1200, 'school', 'A woman in a hijab walks with a small child holding a pink school bag.', 'Arriving at school', 480),
+  galleryFile('arrival-05', 'real-arrival-05', 1200, 900, 'school', 'Teachers in hijab greet girls in the corridor beside a space-themed wall.', 'In the corridor'),
+  galleryFile('friends-01', 'real-friends-01', 1200, 900, 'school', 'Boys sitting together in front of a Shaheed Minar display.', 'At the Shaheed Minar display'),
+  galleryFile('friends-02', 'real-friends-02', 1200, 900, 'school', 'Boys sitting in a row in front of a Shaheed Minar display.', 'At the Shaheed Minar display'),
+  galleryFile('friends-03', 'real-friends-03', 1200, 900, 'school', 'Six boys smiling together beneath a wall reading Be Kind, Share, Care, Learn, Grow.', 'Friends'),
+  galleryFile('friends-04', 'real-friends-04', 1200, 900, 'school', 'Older boys standing together holding their papers in front of a whiteboard.', 'Class together'),
+  galleryFile('campus-street', 'real-campus-street', 1200, 900, 'school', 'The school building seen from the street, with its blue name sign above the entrance.', 'The campus from the street'),
   galleryFile('tree-01', 'gallery-tree-planting-01', 1200, 900, 'tree', 'Children and a teacher around a tray of small plants, one child holding a watering can.', 'Tree planting'),
   galleryFile('tree-02', 'gallery-tree-planting-02', 1200, 900, 'tree', 'Children leaning over a planter of soil and seedlings.', 'Tree planting'),
   galleryFile('tree-03', 'gallery-tree-planting-03', 1200, 900, 'tree', 'Girls in white uniforms and a teacher standing beside a small decorated tree.', 'Tree planting'),

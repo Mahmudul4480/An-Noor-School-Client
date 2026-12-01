@@ -25,6 +25,7 @@ const programLook: Record<string, { border: string; wash: string; label: string 
   hifz: { border: 'border-leaf', wash: 'from-[#DDF3E6]', label: 'bg-[#D4F0E2] text-navy' },
   arabic: { border: 'border-sky', wash: 'from-[#DCEFFD]', label: 'bg-[#D3EEFC] text-navy-deep' },
   english: { border: 'border-orange', wash: 'from-[#FFE6C7]', label: 'bg-[#FDE0C2] text-navy-deep' },
+  bangla: { border: 'border-coral', wash: 'from-[#FFE4E1]', label: 'bg-[#F8D2CE] text-navy-deep' },
 };
 
 type ClassLook = {
@@ -90,12 +91,13 @@ export default function AcademicsPage() {
       <section className="bg-gradient-to-b from-[#f5f7fb] to-white">
         <div className="mx-auto max-w-[1200px] px-4 pb-10 sm:px-6">
           <div className="grid gap-4 md:grid-cols-2">
-            {programs.map((program) => {
+            {programs.map((program, index) => {
               const look = programLook[program.id] ?? programLook.english;
+              const lone = programs.length % 2 === 1 && index === programs.length - 1;
               return (
                 <HoverCard
                   key={program.id}
-                  className={`flex h-full flex-col rounded-[28px] border-2 bg-gradient-to-br to-white p-6 shadow-[0_12px_28px_rgba(42,44,137,0.12)] ${look.border} ${look.wash}`}
+                  className={`flex h-full flex-col rounded-[28px] border-2 bg-gradient-to-br to-white p-6 shadow-[0_12px_28px_rgba(42,44,137,0.12)] ${look.border} ${look.wash} ${lone ? 'md:col-span-2' : ''}`}
                 >
                   <DeptIcon id={program.id} />
                   <p lang="ar" dir="rtl" className="font-bismillah mt-3 w-full text-right text-3xl text-navy">
@@ -148,6 +150,19 @@ function ClassCard({ item }: { item: ClassBand; key?: string }) {
   const Icon = look.icon;
   return (
     <AccentCard barClass={look.bar} washClass={look.wash}>
+      {item.photo && (
+        <img
+          src={item.photo.src}
+          srcSet={item.photo.srcSet}
+          sizes="(min-width: 1280px) 360px, (min-width: 768px) 45vw, 92vw"
+          alt={item.photo.alt}
+          width={960}
+          height={720}
+          loading="lazy"
+          decoding="async"
+          className="mb-5 aspect-[16/10] w-full rounded-2xl object-cover shadow-[0_8px_18px_rgba(42,44,137,0.14)] ring-1 ring-navy/10"
+        />
+      )}
       <div className="flex items-start justify-between gap-3">
         <IconBadge className={look.badge}>
           <Icon size={22} aria-hidden="true" />

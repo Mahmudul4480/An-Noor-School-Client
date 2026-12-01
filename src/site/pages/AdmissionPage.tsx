@@ -1,13 +1,13 @@
 import type { ComponentType } from 'react';
-import { BadgeCheck, CircleHelp, ClipboardPen, Files, FolderOpen, MapPin, MessageCircle, Route } from 'lucide-react';
+import { BadgeCheck, CircleHelp, ClipboardPen, Download, Files, FileText, FolderOpen, MapPin, Route } from 'lucide-react';
 import { admission, fees, formatBdt, seo, showFees, site } from '../content';
 import { Seo } from '../seo';
-import { InquiryForm, WhatsAppMark } from '../components/InquiryForm';
+import { AdmissionFormDownload } from '../components/AdmissionFormDownload';
 import { AccentCard, IconBadge } from '../components/kit';
 import { PageHero } from '../components/ui';
 
 const stepIcons: ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' }>[] = [
-  MessageCircle,
+  Download,
   MapPin,
   ClipboardPen,
   Files,
@@ -53,7 +53,7 @@ export default function AdmissionPage() {
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-navy-deep/80">{admission.stepsNote}</p>
           <ol className="relative mt-8 grid gap-4 xl:grid-cols-5">
             {admission.steps.map((step, index) => {
-              const Icon = stepIcons[index] ?? MessageCircle;
+              const Icon = stepIcons[index] ?? Download;
               const tone = stepTones[index % stepTones.length];
               return (
                 <li key={step.title} className="relative flex h-full min-w-0 gap-3 xl:flex-col xl:gap-4">
@@ -114,15 +114,15 @@ export default function AdmissionPage() {
       </section>
 
       <section className="mx-auto max-w-[1200px] px-4 py-14 sm:px-6">
-        <div className="overflow-hidden rounded-[28px] border border-[#075E54]/20 bg-white shadow-[0_18px_44px_rgba(20,21,63,0.12)]">
-          <div className="flex items-center gap-4 bg-gradient-to-r from-[#064E48] to-[#075E54] px-6 py-5 sm:px-8">
-            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-[#075E54] shadow-sm">
-              <WhatsAppMark />
+        <div id="admission-form" className="overflow-hidden rounded-[28px] border border-navy/15 bg-white shadow-[0_18px_44px_rgba(20,21,63,0.12)]">
+          <div className="flex items-center gap-4 bg-gradient-to-r from-navy to-navy-deep px-6 py-5 sm:px-8">
+            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sun text-navy-deep shadow-sm">
+              <FileText size={24} aria-hidden="true" />
             </span>
             <h2 className="min-w-0 text-2xl font-semibold text-white">{admission.formTitle}</h2>
           </div>
-          <div className="bg-gradient-to-br from-[#F3FBF7] to-white p-6 sm:p-8">
-            <InquiryForm id="admission-inquiry" />
+          <div className="bg-gradient-to-br from-[#FFF8E4] to-white p-6 sm:p-8">
+            <AdmissionFormDownload />
           </div>
         </div>
       </section>

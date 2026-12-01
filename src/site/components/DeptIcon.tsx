@@ -5,9 +5,10 @@ const badge: Record<string, string> = {
   hifz: 'bg-[#cdeedb] text-navy',
   arabic: 'bg-sky/50 text-navy-deep',
   english: 'bg-orange/30 text-navy-deep',
+  bangla: 'bg-[#F8D2CE] text-navy-deep',
 };
 
-/** One recognisable mark per department: a mosque, the Qur'an on its stand, an Arabic letter, English letters. */
+/** One recognisable mark per department: a mosque, the Qur'an on its stand, an Arabic letter, a Bangla letter, English letters. */
 export function DeptIcon({ id, className = '', small = false }: { id: string; className?: string; small?: boolean }) {
   return (
     <span
@@ -33,7 +34,12 @@ export function DeptIcon({ id, className = '', small = false }: { id: string; cl
           ع
         </span>
       )}
-      {id !== 'islamic' && id !== 'hifz' && id !== 'arabic' && (
+      {id === 'bangla' && (
+        <span lang="bn" className="font-bn text-4xl font-bold" style={{ lineHeight: 1 }}>
+          অ
+        </span>
+      )}
+      {id !== 'islamic' && id !== 'hifz' && id !== 'arabic' && id !== 'bangla' && (
         <span className="font-display text-2xl leading-none tracking-wide">Abc</span>
       )}
     </span>

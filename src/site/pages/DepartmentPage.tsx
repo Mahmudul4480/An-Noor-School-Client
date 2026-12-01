@@ -14,6 +14,7 @@ const look: Record<string, { tone: SiteTone; art: ArtName; wash: string; border:
   hifz: { tone: 'leaf', art: 'quran', wash: 'from-[#DDF3E6]', border: 'border-leaf' },
   arabic: { tone: 'sky', art: 'book', wash: 'from-[#DCEFFD]', border: 'border-sky' },
   english: { tone: 'orange', art: 'pencil', wash: 'from-[#FFE6C7]', border: 'border-orange' },
+  bangla: { tone: 'coral', art: 'star', wash: 'from-[#FFE4E1]', border: 'border-coral' },
 };
 
 export default function DepartmentPage() {

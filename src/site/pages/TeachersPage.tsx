@@ -1,4 +1,4 @@
-import { about, moments, seo, site, teachersPage } from '../content';
+import { about, seo, site, teacherMoments, teachersPage } from '../content';
 import { Seo } from '../seo';
 import { CreamCard, PageHero } from '../components/ui';
 
@@ -57,7 +57,7 @@ export default function TeachersPage() {
       <section className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6">
         <h2 className="text-2xl font-semibold text-navy-deep">{teachersPage.galleryTitle}</h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          {moments.map((photo) => (
+          {teacherMoments.map((photo) => (
             <figure key={photo.id} className="site-card">
               <img
                 src={photo.src}
