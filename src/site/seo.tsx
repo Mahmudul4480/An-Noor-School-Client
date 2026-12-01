@@ -70,7 +70,7 @@ export function Seo({
         addressLocality: site.address.locality,
         addressCountry: 'BD',
       },
-      sameAs: [site.facebook],
+      sameAs: [site.facebook, site.youtube],
     };
     if (site.phone.trim()) data.telephone = site.phone.trim();
     script.textContent = JSON.stringify(data);

@@ -1,7 +1,7 @@
 import { Facebook, Mail, MapPin, Phone } from 'lucide-react';
 import { contactPage, seo, site } from '../content';
 import { Seo } from '../seo';
-import { InquiryForm } from '../components/InquiryForm';
+import { AdmissionFormDownload } from '../components/AdmissionFormDownload';
 import { CreamCard, PageHero } from '../components/ui';
 
 export default function ContactPage() {
@@ -85,9 +85,9 @@ export default function ContactPage() {
           </div>
         </div>
         <CreamCard>
-          <h2 className="text-2xl font-semibold text-navy-deep">Inquiry</h2>
+          <h2 className="text-2xl font-semibold text-navy-deep">Admission form</h2>
           <div className="mt-4">
-            <InquiryForm id="contact-inquiry" />
+            <AdmissionFormDownload compact />
           </div>
         </CreamCard>
       </section>

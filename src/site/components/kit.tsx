@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { Facebook, Instagram, Youtube } from 'lucide-react';
 import { SwayingFlower } from '../art';
+import { site } from '../content';
 
 export type SiteTone = 'navy' | 'leaf' | 'orange' | 'sky' | 'sun' | 'coral';
 
@@ -152,17 +153,26 @@ export function FacebookButton({ href, label, className = '' }: { href: string; 
 }
 
 /**
- * YouTube and Instagram marks with no destination. The school has no accounts yet,
- * so these are decorative: not links, not focusable, hidden from assistive tech.
+ * YouTube links to the school's channel. Instagram stays a decorative mark with no
+ * destination until the school has an account: not a link, hidden from assistive tech.
  */
 export function SocialMarks({ className = '' }: { className?: string }) {
   return (
-    <span aria-hidden="true" className={className}>
+    <span className={className}>
       <span className="inline-flex items-center gap-2">
-        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FF0000] text-white">
-          <Youtube size={20} />
-        </span>
-        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] text-white">
+        <a
+          href={site.youtube}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="An-Noor International School on YouTube"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FF0000] text-white shadow-[0_6px_14px_rgba(255,0,0,0.25)] transition-transform hover:-translate-y-0.5"
+        >
+          <Youtube size={20} aria-hidden="true" />
+        </a>
+        <span
+          aria-hidden="true"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] text-white"
+        >
           <Instagram size={20} />
         </span>
       </span>

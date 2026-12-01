@@ -54,7 +54,7 @@ export function MomentsCarousel() {
           نور
         </p>
         <p className="mt-3 text-base leading-relaxed text-navy-deep/85">
-          These are the school’s own gatherings — colleagues, sports day, Pitha Utshob — not library pictures.
+          These are the school’s own photographs — Hifz, sadaqah, play, class, salah, and the annual sports day — not library pictures.
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <button

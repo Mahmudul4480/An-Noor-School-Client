@@ -1,3 +1,4 @@
+import { Users } from 'lucide-react';
 import { about, home, photos, seo, site } from '../content';
 import { Seo } from '../seo';
 import { JourneyTimeline } from '../components/JourneyTimeline';
@@ -87,6 +88,22 @@ export default function AboutPage() {
             <h3 className="mt-1 text-2xl font-semibold text-navy-deep">{site.principal.name}</h3>
             <p className="mt-3 text-base leading-relaxed text-navy-deep/85">{home.principalNote}</p>
           </CreamCard>
+        </div>
+      </section>
+
+      <section id="board" className="mx-auto max-w-[1200px] px-4 pb-16 sm:px-6">
+        <div className="overflow-hidden rounded-[28px] border border-navy/10 bg-gradient-to-br from-[#E9EBFF] via-white to-[#FFF6D6] shadow-[0_14px_34px_rgba(42,44,137,0.12)]">
+          <div className="h-1.5 bg-gradient-to-r from-navy via-sun to-orange" />
+          <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-start sm:p-8">
+            <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-navy text-sun shadow-[0_8px_18px_rgba(20,21,63,0.22)]">
+              <Users size={26} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-3xl font-semibold text-navy-deep">{about.boardTitle}</h2>
+              <p lang="bn" className="font-bn mt-1 text-lg font-semibold text-navy">{about.boardTitleBn}</p>
+              <p className="mt-3 max-w-2xl text-base leading-relaxed text-navy-deep/85">{about.boardText}</p>
+            </div>
+          </div>
         </div>
       </section>
     </>
