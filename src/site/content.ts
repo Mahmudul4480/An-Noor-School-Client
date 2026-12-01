@@ -407,8 +407,8 @@ export const photos = {
   sports: {
     id: 'sports',
     src: '/site/gallery-sports.webp',
-    alt: 'Staff and guests posed on the outdoor ground in front of an An-Noor International School annual sports banner.',
-    caption: 'Annual sports day on the school ground.',
+    alt: 'Staff and guests posed outdoors in front of an An-Noor International School annual sports banner.',
+    caption: 'Annual sports day.',
     width: 1600,
     height: 1067,
     category: 'celebration' as const,
@@ -500,14 +500,23 @@ const realMoment = (id: string, file: string, alt: string, caption: string): Pho
   category: 'people',
 });
 
-/** Home page moments: the school's own recent photographs, plus the annual sports day. */
-export const moments: Photo[] = [
+/** Small photo grid beside the 'path' steps on the home page. */
+export const pathMoments: Photo[] = [
   realMoment('m-hifz', 'real-hifz-01', 'Boys in white caps read the Qur’an on wooden stands, seated on a blue carpet with their teacher.', 'Hifz class'),
   realMoment('m-sadaqah', 'real-sadaqah-01', 'Boys hold up coins and notes around a table with a box labelled Sadaqah Box.', 'Giving sadaqah'),
   realMoment('m-play', 'real-play-01', 'Children on see-saws and rockers under a sign reading Play, Learn, Grow Together.', 'Play zone'),
   realMoment('m-class', 'real-class-02', 'Children at red desks hold up their drawings, with a teacher standing among them.', 'Showing their drawings'),
-  realMoment('m-salah', 'real-salah-01', 'Boys in white caps bow in prayer on a blue carpet, led by a man on a prayer mat.', 'Salah together'),
-  photos.sports,
+];
+
+/** Home 'Life already happening here' carousel: children's own school day only, no staff-only photos. */
+export const moments: Photo[] = [
+  realMoment('l-play', 'real-play-02', 'Boys laughing in a ball pool full of coloured balls.', 'Ball pool in the play zone'),
+  realMoment('l-hifz', 'real-hifz-02', 'Boys in white caps read at low wooden desks on a blue carpet, with a teacher among them.', 'Hifz class'),
+  realMoment('l-class', 'real-class-06', 'Girls gathered around a table, working on an activity together.', 'Working together in class'),
+  realMoment('l-tiffin', 'real-tiffin-01', 'Three boys smiling over their tiffin at a red table.', 'Tiffin time'),
+  realMoment('l-exercise', 'real-assembly-05', 'Children raise their arms high in the hall, led by two teachers.', 'Morning exercise'),
+  realMoment('l-balloons', 'real-class-13', 'Children play with balloons around a red table, with teachers beside them.', 'Balloon activity'),
+  realMoment('l-friends', 'real-friends-03', 'Six boys smiling together beneath a wall reading Be Kind, Share, Care, Learn, Grow.', 'Friends'),
 ];
 
 /** Staff gatherings, shown on the Teachers page. */
