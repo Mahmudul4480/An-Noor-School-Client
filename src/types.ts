@@ -1,4 +1,12 @@
-export type UserRole = 'guardian' | 'teacher' | 'accounts' | 'principal' | 'super_admin';
+export type UserRole =
+  | 'guardian'
+  | 'teacher'
+  | 'accounts'
+  | 'manager'
+  | 'principal'
+  | 'managing_partner'
+  | 'director'
+  | 'super_admin';
 
 export type StudentStatus = 'Active' | 'Setup Needed' | 'Inactive';
 
@@ -97,7 +105,7 @@ export interface AdmissionDiscount {
   reason: string;
 }
 
-export type ApprovalDepartment = 'accounts' | 'principal';
+export type ApprovalDepartment = 'accounts' | 'manager' | 'principal';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
@@ -157,6 +165,9 @@ export interface Admission {
   guardianLoginMobile?: string;
   guardianTempPassword?: string;
   approvals: ApprovalStep[];
+  /** True when a discount or tuition concession sends the whole admission to Principal / MP. */
+  hasConcession?: boolean;
+  feeKind?: 'admission';
   status: AdmissionStatus;
   cancelReason?: string;
   studentId?: string;
@@ -295,6 +306,11 @@ export interface IncomeEntry {
   saleUnit?: string;
   saleUnitPrice?: number;
   saleMovementId?: string;
+  /** tuition / admission collections are approved by Manager unless this is a concession */
+  feeKind?: 'tuition' | 'admission' | 'other';
+  hasConcession?: boolean;
+  /** Sale price was under the item's set price, so Principal / MP must approve */
+  belowSetPrice?: boolean;
 }
 
 /* ---------------- Inventory / Store ---------------- */
@@ -675,11 +691,13 @@ export interface StudentInvoice {
   paymentRequestedAt?: string;
   paymentRequestedBy?: string;
   createdBy?: string;
+  feeKind?: 'tuition' | 'admission' | 'other';
+  hasConcession?: boolean;
 }
 
-export type StaffAccessRole = Extract<UserRole, 'accounts'>;
+export type StaffAccessRole = Exclude<UserRole, 'guardian' | 'super_admin'>;
 
-export type StaffAccessStatus = 'active' | 'revoked';
+export type StaffAccessStatus = 'active' | 'revoked' | 'pending' | 'rejected';
 
 /** Principal Office grants dashboard access to a person by email. */
 export interface StaffAccessGrant {
@@ -694,6 +712,11 @@ export interface StaffAccessGrant {
   revokedBy?: string;
   revokedAt?: string;
   note?: string;
+  /** Teacher login mobile (01XXXXXXXXX). The Auth email is never shown. */
+  mobile?: string;
+  className?: string;
+  section?: string;
+  uid?: string;
 }
 
 export interface SchoolSettings {

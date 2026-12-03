@@ -6,6 +6,9 @@ import { fetchIncomeEntries } from './income';
 import { fetchInvoices } from './invoices';
 import { fetchAccounts, fetchReverseRequests } from './ledger';
 import { fetchPendingDuties, fetchPendingHires } from './staff';
+import { fetchPendingChangeRequests } from './changeRequests';
+import { fetchStaffAccessList } from './staffAccess';
+import { admissionApprover, approverMayAct, feeKindForLineKeys, feeRecordApprover, SCOPE_BADGE, type ApproverScope } from './approvalRouting';
 import { toIsoString } from './utils';
 import type {
   Admission,
@@ -20,7 +23,7 @@ import type {
   StudentInvoice,
 } from '../types';
 
-export type ApprovalItemKind = 'admission' | 'category' | 'expense' | 'reversal' | 'invoice' | 'income' | 'hire' | 'duty' | 'dayClose';
+export type ApprovalItemKind = 'admission' | 'category' | 'expense' | 'reversal' | 'invoice' | 'income' | 'hire' | 'duty' | 'dayClose' | 'change' | 'teacher';
 
 export interface ApprovalQueueItem {
   id: string;
@@ -41,6 +44,10 @@ export interface ApprovalQueueItem {
   duty?: DutyAssignment;
   dayClose?: DayCloseRecord;
   department?: ApprovalDepartment;
+  scope?: ApproverScope;
+  scopeLabel?: string;
+  changeRequestId?: string;
+  teacherEmail?: string;
 }
 
 export function getNextPendingAdmissionStep(admission: Admission) {
@@ -49,7 +56,7 @@ export function getNextPendingAdmissionStep(admission: Admission) {
 
 export function canDepartmentActOnAdmission(admission: Admission, department: ApprovalDepartment): boolean {
   if (admission.status !== 'pending_approval') return false;
-  return department === 'principal';
+  return approverMayAct(admissionApprover(admission), department);
 }
 
 export async function fetchApprovalQueue(department: ApprovalDepartment): Promise<{
@@ -68,6 +75,8 @@ export async function fetchApprovalQueue(department: ApprovalDepartment): Promis
     fetchPendingHires(),
     fetchPendingDuties(),
     fetchPendingDayCloses(),
+    fetchPendingChangeRequests().catch(() => []),
+    fetchStaffAccessList().catch(() => []),
   ]);
 
   const admissions = results[0].status === 'fulfilled' ? results[0].value : [];
@@ -80,6 +89,8 @@ export async function fetchApprovalQueue(department: ApprovalDepartment): Promis
   const hires = results[7].status === 'fulfilled' ? results[7].value : [];
   const duties = results[8].status === 'fulfilled' ? results[8].value : [];
   const dayCloses = results[9].status === 'fulfilled' ? results[9].value : [];
+  const changeRequests = results[10].status === 'fulfilled' ? results[10].value : [];
+  const staffGrants = results[11].status === 'fulfilled' ? results[11].value : [];
   const accountName = (accountId?: string) =>
     accounts.find((account) => account.id === accountId)?.name ?? accountId ?? '—';
 
@@ -93,6 +104,7 @@ export async function fetchApprovalQueue(department: ApprovalDepartment): Promis
       continue;
     }
 
+    const scope = admissionApprover(admission);
     pending.push({
       id: `adm-${admission.id}`,
       kind: 'admission',
@@ -101,9 +113,11 @@ export async function fetchApprovalQueue(department: ApprovalDepartment): Promis
       requestedBy: admission.createdBy ?? 'Accounts Department',
       requestedAt: toIsoString(admission.createdAt),
       priority: 'high',
-      actionable: department === 'principal',
+      actionable: approverMayAct(scope, department),
       admission,
-      department: 'principal',
+      department: scope,
+      scope,
+      scopeLabel: SCOPE_BADGE[scope],
     });
   }
 
@@ -119,6 +133,8 @@ export async function fetchApprovalQueue(department: ApprovalDepartment): Promis
       actionable: department === 'principal',
       dayClose: record,
       department: 'principal',
+      scope: 'principal',
+      scopeLabel: SCOPE_BADGE.principal,
     });
   }
 
@@ -153,6 +169,7 @@ export async function fetchApprovalQueue(department: ApprovalDepartment): Promis
   }
 
   for (const entry of incomeEntries.filter((item) => item.approvalStatus === 'pending')) {
+    const scope = feeRecordApprover(entry);
     pending.push({
       id: `inc-${entry.id}`,
       kind: 'income',
@@ -161,9 +178,11 @@ export async function fetchApprovalQueue(department: ApprovalDepartment): Promis
       requestedBy: entry.createdBy ?? 'Accounts Department',
       requestedAt: toIsoString(entry.createdAt || entry.date),
       priority: entry.amount >= 10000 ? 'high' : 'medium',
-      actionable: department === 'principal',
+      actionable: approverMayAct(scope, department),
       incomeEntry: entry,
-      department: 'principal',
+      department: scope,
+      scope,
+      scopeLabel: SCOPE_BADGE[scope],
     });
   }
 
@@ -186,6 +205,10 @@ export async function fetchApprovalQueue(department: ApprovalDepartment): Promis
     const amount = invoice.pendingPaymentAmount || invoice.totalAmount - invoice.paidAmount;
     const intoAccount = accountName(invoice.pendingPaymentAccountId);
     const slip = invoice.pendingPaymentReference ? ` • Slip ${invoice.pendingPaymentReference}` : '';
+    const scope = feeRecordApprover({
+      feeKind: invoice.feeKind || feeKindForLineKeys((invoice.lineItems || []).map((item) => item.key)),
+      hasConcession: invoice.hasConcession,
+    });
     pending.push({
       id: `inv-${invoice.id}`,
       kind: 'invoice',
@@ -194,9 +217,11 @@ export async function fetchApprovalQueue(department: ApprovalDepartment): Promis
       requestedBy: invoice.paymentRequestedBy ?? 'Accounts Department',
       requestedAt: toIsoString(invoice.paymentRequestedAt || invoice.generatedAt),
       priority: amount >= 10000 ? 'high' : 'medium',
-      actionable: department === 'principal',
+      actionable: approverMayAct(scope, department),
       invoice,
-      department: 'principal',
+      department: scope,
+      scope,
+      scopeLabel: SCOPE_BADGE[scope],
     });
   }
 
@@ -228,6 +253,40 @@ export async function fetchApprovalQueue(department: ApprovalDepartment): Promis
       staffMember: person,
       duty,
       department: 'principal',
+    });
+  }
+
+  for (const request of changeRequests) {
+    pending.push({
+      id: `chg-${request.id}`,
+      kind: 'change',
+      title: request.summary,
+      subtitle: request.action.startsWith('asset') ? 'অ্যাসেট রেজিস্ট্রি' : 'ইনভেন্টরি স্টক',
+      requestedBy: request.actorEmail,
+      requestedAt: toIsoString(request.createdAt),
+      priority: 'high',
+      actionable: department === 'principal',
+      department: 'principal',
+      scope: 'principal',
+      scopeLabel: SCOPE_BADGE.principal,
+      changeRequestId: request.id,
+    });
+  }
+
+  for (const grant of staffGrants.filter((item) => item.role === 'teacher' && item.status === 'pending')) {
+    pending.push({
+      id: `teacher-${grant.email}`,
+      kind: 'teacher',
+      title: `শিক্ষক — ${grant.name}`,
+      subtitle: `${grant.mobile || ''} • ${grant.className || ''}${grant.section ? ` / ${grant.section}` : ''}`,
+      requestedBy: grant.grantedBy,
+      requestedAt: toIsoString(grant.grantedAt),
+      priority: 'high',
+      actionable: department === 'principal',
+      department: 'principal',
+      scope: 'principal',
+      scopeLabel: SCOPE_BADGE.principal,
+      teacherEmail: grant.email,
     });
   }
 

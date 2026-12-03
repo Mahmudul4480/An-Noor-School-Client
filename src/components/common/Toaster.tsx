@@ -18,7 +18,7 @@ export function Toaster() {
             (t.kind === 'error' ? 'bg-red-600 border-red-700 text-white' : t.kind === 'warning' ? 'bg-amber-500 border-amber-600 text-white' : 'bg-emerald-600 border-emerald-700 text-white')
           }
         >
-          <p className="text-sm font-bold">{t.title}</p>
+          <p className="text-sm font-bold" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>{t.title}</p>
           {t.detail && <p className="text-[11px] opacity-90 mt-0.5">{t.detail}</p>}
         </div>
       ))}

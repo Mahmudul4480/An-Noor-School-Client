@@ -48,6 +48,9 @@ beforeEach(async () => {
   ctx.guardian = env.authenticatedContext('gUid', { email: `g01711111111@${GDOM}` }).firestore();
   ctx.stranger = env.authenticatedContext('xUid', { email: 'random@gmail.com' }).firestore();
   ctx.anon = env.unauthenticatedContext().firestore();
+  ctx.mp = env.authenticatedContext('mpUid', { email: 'managingpartner@annoorinternationalschool.com' }).firestore();
+  ctx.manager = env.authenticatedContext('mgrUid', { email: 'manager@annoorinternationalschool.com' }).firestore();
+  ctx.director = env.authenticatedContext('dirUid', { email: 'director@annoorinternationalschool.com' }).firestore();
 });
 
 describe('login / role resolution', () => {
@@ -436,4 +439,83 @@ describe('super admin guardian dashboard preview (read-only)', () => {
   it('guardian cannot read another child attendance', async () => { await seedAtt(); await assertFails(getDoc(doc(ctx.guardian, 'studentAttendance/2026-11-01_STU-2'))); });
   it('teacher cannot read full student doc', () => assertFails(getDoc(doc(ctx.teacher, 'students/STU-1'))));
   it('stranger cannot read student', () => assertFails(getDoc(doc(ctx.stranger, 'students/STU-1'))));
+});
+
+describe('owner, manager and director access', () => {
+  it('managing partner approves income the same way the principal does', () =>
+    assertSucceeds(updateDoc(doc(ctx.mp, 'incomeEntries/inc-1'), { approvalStatus: 'approved' })));
+  it('manager approves a tuition fee income', async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'incomeEntries/fee-1'), { approvalStatus: 'pending', feeKind: 'tuition', amount: 4500, hasConcession: false }));
+    await assertSucceeds(updateDoc(doc(ctx.manager, 'incomeEntries/fee-1'), { approvalStatus: 'approved', feeKind: 'tuition', hasConcession: false }));
+  });
+  it('manager cannot approve a concession or a below-price sale', async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'incomeEntries/fee-2'), { approvalStatus: 'pending', feeKind: 'admission', amount: 1000, hasConcession: true }));
+    await assertFails(updateDoc(doc(ctx.manager, 'incomeEntries/fee-2'), { approvalStatus: 'approved', feeKind: 'admission', hasConcession: true }));
+    await assertFails(setDoc(doc(ctx.accounts, 'incomeEntries/cheap-sale'), { approvalStatus: 'approved', category: 'ইনভেন্টরি বিক্রয়', belowSetPrice: true, amount: 10 }));
+  });
+  it('manager approves an admission with no discount and cannot approve one with a discount', async () => {
+    await assertSucceeds(updateDoc(doc(ctx.manager, 'admissions/adm-1'), { status: 'approved' }));
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'admissions/adm-off'), { status: 'pending_approval', totalDiscount: 500 }));
+    await assertFails(updateDoc(doc(ctx.manager, 'admissions/adm-off'), { status: 'approved', totalDiscount: 500 }));
+  });
+  it('director can read office data and cannot write it', async () => {
+    await assertSucceeds(getDoc(doc(ctx.director, 'students/STU-1')));
+    await assertSucceeds(getDocs(collection(ctx.director, 'incomeEntries')));
+    await assertSucceeds(getDocs(collection(ctx.director, 'schoolAssets')));
+    await assertFails(updateDoc(doc(ctx.director, 'students/STU-1'), { name: 'x' }));
+    await assertFails(setDoc(doc(ctx.director, 'incomeEntries/inc-x'), { approvalStatus: 'pending', amount: 1 }));
+    await assertFails(updateDoc(doc(ctx.director, 'admissions/adm-1'), { status: 'approved' }));
+  });
+  it('accounts cannot mark an asset or stock item approved', async () => {
+    await assertFails(setDoc(doc(ctx.accounts, 'schoolAssets/a-ok'), { name: 'Desk', approvalStatus: 'approved' }));
+    await assertFails(setDoc(doc(ctx.accounts, 'inventoryItems/i-ok'), { name: 'Khata', approvalStatus: 'approved' }));
+    await assertSucceeds(setDoc(doc(ctx.principal, 'inventoryItems/i-ok'), { name: 'Khata', approvalStatus: 'approved' }));
+  });
+  it('a teacher who is not approved yet cannot read the roster', async () => {
+    const pending = env.authenticatedContext('pendT', { email: '01700000000@teacher.annoorinternationalschool.com' }).firestore();
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'staffAccess/01700000000@teacher.annoorinternationalschool.com'), { role: 'teacher', status: 'pending' });
+      await setDoc(doc(db, 'teacherAccess/01700000000@teacher.annoorinternationalschool.com'), { keys: ['S:Play|Rawdah'] });
+    });
+    await assertFails(getDoc(doc(pending, 'studentRoster/R-1')));
+  });
+  it('manager can create a pending teacher and cannot activate that teacher', async () => {
+    await assertSucceeds(setDoc(doc(ctx.manager, 'users/newT'), { role: 'teacher', status: 'pending' }));
+    await assertSucceeds(setDoc(doc(ctx.manager, 'staffAccess/01700000000@teacher.annoorinternationalschool.com'), { role: 'teacher', status: 'pending' }));
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'users/newT'), { role: 'teacher', status: 'pending' }));
+    await assertFails(updateDoc(doc(ctx.manager, 'users/newT'), { role: 'teacher', status: 'active' }));
+    await assertSucceeds(updateDoc(doc(ctx.principal, 'users/newT'), { role: 'teacher', status: 'active' }));
+  });
+});
+
+describe('activity log is append-only', () => {
+  const row = { actorUid: 'accUid', actorEmail: 'acc@school.com', actorRole: 'accounts', action: 'create', entity: 'income', entityId: 'inc-2', at: '2026-12-03T12:09:00.000Z' };
+  it('accounts writes a log for their own uid', () => assertSucceeds(setDoc(doc(ctx.accounts, 'activityLogs/l1'), row)));
+  it('a log cannot name someone else', () => assertFails(setDoc(doc(ctx.accounts, 'activityLogs/l2'), { ...row, actorUid: 'other' })));
+  it('a log cannot be edited or deleted', async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'activityLogs/l3'), row));
+    await assertFails(updateDoc(doc(ctx.accounts, 'activityLogs/l3'), { action: 'delete' }));
+    await assertFails(deleteDoc(doc(ctx.principal, 'activityLogs/l3')));
+    await assertFails(deleteDoc(doc(ctx.admin, 'activityLogs/l3')));
+  });
+  it('principal and director can read logs; accounts cannot list them', async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'activityLogs/l4'), row));
+    await assertSucceeds(getDocs(collection(ctx.principal, 'activityLogs')));
+    await assertSucceeds(getDocs(collection(ctx.mp, 'activityLogs')));
+    await assertSucceeds(getDoc(doc(ctx.director, 'activityLogs/l4')));
+    await assertFails(getDocs(collection(ctx.accounts, 'activityLogs')));
+    await assertFails(setDoc(doc(ctx.guardian, 'activityLogs/l5'), { ...row, actorUid: 'gUid', actorEmail: `g01711111111@${GDOM}` }));
+  });
+});
+
+describe('director session cap', () => {
+  const devices = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`d${i}`, { heartbeatMs: 1 }]));
+  const body = (n) => ({ uid: 'dirUid', email: 'director@annoorinternationalschool.com', role: 'director', devices: devices(n), activeCount: n });
+  it('four director devices are allowed and a fifth is rejected', async () => {
+    await assertSucceeds(setDoc(doc(ctx.director, 'sessions/dirUid'), body(4)));
+    await assertFails(setDoc(doc(ctx.director, 'sessions/dirUid'), body(5)));
+  });
+  it('other roles have no device cap', () =>
+    assertSucceeds(setDoc(doc(ctx.manager, 'sessions/mgrUid'), { uid: 'mgrUid', email: 'manager@annoorinternationalschool.com', devices: devices(5), activeCount: 5 })));
 });

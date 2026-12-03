@@ -4,6 +4,7 @@ import LoginPage from './LoginPage';
 import DashboardPage from './DashboardPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { SiteLayout } from './site/components/SiteLayout';
+import { adminOrigin, currentHostKind, isMarketingPath, publicOrigin } from './lib/hosts';
 
 const HomePage = lazy(() => import('./site/pages/HomePage'));
 const AboutPage = lazy(() => import('./site/pages/AboutPage'));
@@ -37,10 +38,32 @@ function PortalTitles() {
   return null;
 }
 
+function HostGate() {
+  const location = useLocation();
+  useEffect(() => {
+    const kind = currentHostKind();
+    if (kind === 'open') return;
+    const role = localStorage.getItem('userRole');
+    if (kind === 'admin' && isMarketingPath(location.pathname)) {
+      window.location.replace(`${publicOrigin()}${location.pathname}`);
+      return;
+    }
+    if (kind === 'public' && location.pathname.startsWith('/dashboard') && role && role !== 'guardian') {
+      window.location.replace(`${adminOrigin()}/dashboard`);
+      return;
+    }
+    if (kind === 'admin' && location.pathname.startsWith('/dashboard') && role === 'guardian') {
+      window.location.replace(`${publicOrigin()}/dashboard`);
+    }
+  }, [location.pathname]);
+  return null;
+}
+
 function App() {
   return (
     <Router>
       <PortalTitles />
+      <HostGate />
       <Routes>
         <Route element={<SiteLayout />}>
           <Route path="/" element={<PublicPage><HomePage /></PublicPage>} />

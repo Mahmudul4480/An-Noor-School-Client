@@ -11,6 +11,9 @@ import {
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage } from './firebase';
 import { getCurrentActorLabel } from './actor';
+import { makeActorStamp } from './actorStamp';
+import { writeActivity } from './activityLog';
+import { admissionHasConcession } from './approvalRouting';
 import { isDemoLoginEnabled, waitForAuthUser } from './auth';
 import { addStudent, getNextStudentId, updateStudentStatus } from './students';
 import { feeAccountPostings } from './admissionLines';
@@ -63,6 +66,17 @@ export const APPROVAL_FLOW: { department: ApprovalDepartment; label: string }[] 
 
 function normalizeApprovals(raw: ApprovalStep[] | undefined, status: Admission['status']): ApprovalStep[] {
   const steps = Array.isArray(raw) ? raw : [];
+  const manager = steps.find((step) => step.department === 'manager');
+  if (manager) {
+    return [{
+      department: 'manager',
+      label: 'Manager',
+      status: manager.status,
+      actionedBy: manager.actionedBy,
+      note: manager.note,
+      actionedAt: manager.actionedAt,
+    }];
+  }
   const principal = steps.find((step) => step.department === 'principal');
 
   if (principal) {
@@ -545,11 +559,22 @@ export async function prepareAdmission(input: CreateAdmissionInput): Promise<Adm
     paymentRecorded: false,
     idCardIssued: false,
     guardianLoginMobile: normalizeMobile(input.guardianContact),
-    approvals: APPROVAL_FLOW.map((step) => ({
-      department: step.department,
-      label: step.label,
-      status: 'pending',
-    })),
+    approvals: (() => {
+      const concession = admissionHasConcession({
+        totalDiscount,
+        discounts: input.discounts,
+        tuitionReduction: input.tuitionReduction,
+      });
+      return concession
+        ? [{ department: 'principal' as const, label: 'Principal / Managing Partner', status: 'pending' as const }]
+        : [{ department: 'manager' as const, label: 'Manager', status: 'pending' as const }];
+    })(),
+    hasConcession: admissionHasConcession({
+      totalDiscount,
+      discounts: input.discounts,
+      tuitionReduction: input.tuitionReduction,
+    }),
+    feeKind: 'admission',
     status: 'pending_approval',
     createdBy: getCurrentActorLabel('Accounts Department'),
     createdAt: now,
@@ -566,10 +591,18 @@ export async function writeNewAdmission(admission: Admission): Promise<void> {
   }
 
   await ensureFirebaseSession();
+  const stamp = makeActorStamp();
   await setDoc(
     doc(db, ADMISSIONS_COLLECTION, admission.id),
-    omitUndefined({ ...admission, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } as Record<string, unknown>),
+    omitUndefined({ ...admission, createdByStamp: stamp, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } as Record<string, unknown>),
   );
+  await writeActivity({
+    action: 'create',
+    entity: 'admission',
+    entityId: admission.id,
+    amount: admission.grandTotal,
+    summary: admission.studentName,
+  });
 }
 
 export async function createAdmission(input: CreateAdmissionInput): Promise<Admission> {
@@ -588,7 +621,7 @@ async function persistAdmission(admission: Admission): Promise<void> {
   await ensureFirebaseSession();
   await updateDoc(
     doc(db, ADMISSIONS_COLLECTION, admission.id),
-    omitUndefined({ ...admission, updatedAt: serverTimestamp() } as Record<string, unknown>),
+    omitUndefined({ ...admission, updatedBy: makeActorStamp(), updatedAt: serverTimestamp() } as Record<string, unknown>),
   );
 }
 
@@ -602,14 +635,16 @@ export async function actOnApproval(params: {
 }): Promise<Admission> {
   const { admission } = params;
 
+  const stamp = makeActorStamp();
+  const pendingStep = (admission.approvals ?? []).find((step) => step.status === 'pending');
   const updatedApprovals: ApprovalStep[] = admission.approvals.map((step) =>
-    step.department === params.department
+    step === pendingStep || step.department === params.department
       ? {
           ...step,
           status: params.action,
           actionedBy: params.actorName,
           note: params.note,
-          actionedAt: new Date().toISOString(),
+          actionedAt: stamp.at,
         }
       : step,
   );
@@ -623,6 +658,7 @@ export async function actOnApproval(params: {
   if (params.action === 'rejected') {
     updated.status = 'rejected';
     await persistAdmission(updated);
+    await writeActivity({ action: 'reject', entity: 'admission', entityId: updated.id, amount: updated.grandTotal, summary: updated.studentName });
     return updated;
   }
 
@@ -704,6 +740,9 @@ export async function actOnApproval(params: {
   }
 
   await persistAdmission(updated);
+  if (params.action === 'approved') {
+    await writeActivity({ action: 'approve', entity: 'admission', entityId: updated.id, amount: updated.grandTotal, summary: updated.studentName });
+  }
   return updated;
 }
 

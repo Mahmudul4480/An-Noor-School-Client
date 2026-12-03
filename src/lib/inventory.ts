@@ -6,7 +6,9 @@ import { assertDayAcceptsMoney } from './dayClose';
 import { createExpense } from './expenses';
 import { buildPendingIncomeEntry, queueIncomeWrite, saveIncomeEntry } from './income';
 import { queueLedgerEntry, saveLedgerEntry } from './ledger';
-import { creditInventorySaleNow, openingStockPlan, planInventorySale } from './inventoryQuantity';
+import { creditInventorySaleNow, defaultSalePrice, isBelowSetPrice, openingStockPlan, planInventorySale } from './inventoryQuantity';
+import { queuesForApproval } from './approvalGate';
+import { submitChangeRequest, type ChangeAction } from './changeRequests';
 import { dhakaToday, omitUndefined, toIsoString } from './utils';
 import type {
   IncomeEntry,
@@ -371,6 +373,9 @@ export interface SaveInventoryItemInput {
 export async function saveInventoryItem(input: SaveInventoryItemInput): Promise<InventoryItem> {
   const name = input.name.trim();
   if (!name) throw new Error('Item name is required.');
+  if (queuesForApproval()) {
+    await queueStockChange('inventory.save', input.id ? `স্টক সম্পাদনা — ${name}` : `নতুন স্টক — ${name}`, { ...input, name });
+  }
   if (input.costRate < 0 || input.studentPrice < 0) throw new Error('Rate cannot be negative.');
   if (input.purpose === 'student' && input.studentPrice < input.costRate) {
     throw new Error('Student price cost rate-এর চেয়ে কম হতে পারে না।');
@@ -459,10 +464,12 @@ export async function saveInventoryItem(input: SaveInventoryItemInput): Promise<
 }
 
 export async function archiveInventoryItem(item: InventoryItem): Promise<void> {
+  if (queuesForApproval()) await queueStockChange('inventory.archive', `স্টক আর্কাইভ — ${item.name}`, { item });
   await persistItem(normalizeItem({ ...item, archived: true, updatedAt: new Date().toISOString() }));
 }
 
 export async function restoreInventoryItem(item: InventoryItem): Promise<void> {
+  if (queuesForApproval()) await queueStockChange('inventory.restore', `স্টক ফিরিয়ে আনা — ${item.name}`, { item });
   await persistItem(normalizeItem({ ...item, archived: false, updatedAt: new Date().toISOString() }));
 }
 
@@ -486,6 +493,9 @@ export interface RestockInput {
 export async function restockInventoryItem(input: RestockInput): Promise<InventoryItem> {
   const quantity = Math.floor(input.quantity);
   if (!quantity || quantity <= 0) throw new Error('Valid quantity দিন।');
+  if (queuesForApproval()) {
+    await queueStockChange('inventory.restock', 'স্টক ইন', { ...input, quantity }, quantity * (input.unitCost || 0));
+  }
 
   const items = await fetchInventoryItems({ includeArchived: true });
   const item = items.find((entry) => entry.id === input.itemId);
@@ -564,11 +574,20 @@ export interface InventorySaleInput {
   postImmediately?: boolean;
 }
 
+const STOCK_QUEUED_MESSAGE = 'এই স্টক পরিবর্তন প্রিন্সিপালের অনুমোদনের জন্য পাঠানো হয়েছে। অনুমোদনের আগে স্টক বদলাবে না।';
+
+async function queueStockChange(action: ChangeAction, summary: string, payload: Record<string, unknown>, amount?: number): Promise<never> {
+  await submitChangeRequest({ action, summary, payload, amount });
+  throw new Error(STOCK_QUEUED_MESSAGE);
+}
+
 export interface InventorySaleResult {
   item: InventoryItem;
   movement: InventoryMovement;
   /** Pending income row. Null when the sale total is 0. */
   income: IncomeEntry | null;
+  /** Price was under the set price, so nothing was sold yet. */
+  pendingApproval?: boolean;
 }
 
 /** Apply FIFO in memory so the stock drop and the income row can be written together. */
@@ -672,6 +691,31 @@ export async function recordInventorySale(input: InventorySaleInput): Promise<In
     buyerName: input.buyerName,
     note: input.note,
   });
+  if (queuesForApproval() && input.postImmediately !== false && isBelowSetPrice(unitPrice, defaultSalePrice(item))) {
+    await submitChangeRequest({
+      action: 'inventory.sale_below_price',
+      summary: `ছাড়ের বিক্রি — ${item.name}`,
+      payload: { ...input, quantity, unitPrice },
+      amount: plan.total,
+    });
+    return {
+      item,
+      movement: {
+        id: 'pending',
+        itemId: item.id,
+        itemName: item.name,
+        type: 'sale',
+        quantity,
+        unitPrice,
+        totalAmount: plan.total,
+        date,
+        createdBy: input.createdBy || '',
+        createdAt: new Date().toISOString(),
+      },
+      income: null,
+      pendingApproval: true,
+    };
+  }
   if (plan.income && !input.accountId) throw new Error('টাকা কোন অ্যাকাউন্টে জমা হবে সেটি বেছে নিন।');
 
   const lots = await fetchInventoryLots(item.id);
@@ -789,6 +833,9 @@ export async function issueInventoryStock(input: InventoryIssueInput): Promise<I
   const quantity = Math.floor(input.quantity);
   if (!quantity || quantity <= 0) throw new Error('Valid quantity দিন।');
   if (!input.issuedTo.trim()) throw new Error('কাদের জন্য issue হচ্ছে লিখুন।');
+  if (queuesForApproval()) {
+    await queueStockChange('inventory.issue', `স্টক ইস্যু — ${input.issuedTo.trim()}`, { ...input, quantity });
+  }
 
   const items = await fetchInventoryItems({ includeArchived: true });
   const item = items.find((entry) => entry.id === input.itemId);
@@ -842,6 +889,9 @@ export async function adjustInventoryStock(input: {
   const quantity = Math.floor(input.quantity);
   if (!quantity || quantity === 0) throw new Error('Valid quantity দিন।');
   if (!input.reason.trim()) throw new Error('Adjustment-এর reason লিখুন।');
+  if (queuesForApproval()) {
+    await queueStockChange('inventory.adjust', `স্টক অ্যাডজাস্ট — ${input.reason.trim()}`, { ...input, quantity });
+  }
 
   const items = await fetchInventoryItems({ includeArchived: true });
   const item = items.find((entry) => entry.id === input.itemId);

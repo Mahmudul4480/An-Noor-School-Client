@@ -3,6 +3,9 @@ import { admissionPaidAmount } from './admissions';
 import { collection, doc, getDocs, query, serverTimestamp, setDoc, updateDoc, type WriteBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import { getCurrentActorLabel } from './actor';
+import { makeActorStamp } from './actorStamp';
+import { writeActivity } from './activityLog';
+import { feeKindForCategory } from './approvalRouting';
 import { isDemoLoginEnabled, waitForAuthUser } from './auth';
 import { assertDayAcceptsMoney } from './dayClose';
 import { recordCollection } from './ledger';
@@ -121,6 +124,8 @@ export async function buildPendingIncomeEntry(input: CreateIncomeInput): Promise
     createdBy: input.createdBy ?? getCurrentActorLabel('Accounts Department'),
     createdAt: new Date().toISOString(),
     approvalStatus: 'pending',
+    feeKind: feeKindForCategory(input.category),
+    hasConcession: false,
   });
 }
 
@@ -180,6 +185,7 @@ export async function reviewIncomeEntry(params: {
   }
 
   await waitForAuthUser();
+  const stamp = makeActorStamp();
   await updateDoc(
     doc(db, INCOME_COLLECTION, updated.id),
     omitUndefined({
@@ -187,8 +193,17 @@ export async function reviewIncomeEntry(params: {
       reviewedBy: updated.reviewedBy,
       reviewedAt: serverTimestamp(),
       reviewNote: updated.reviewNote ?? null,
+      updatedBy: stamp,
+      approvedBy: params.action === 'approved' ? stamp : undefined,
     }),
   );
+  await writeActivity({
+    action: params.action === 'approved' ? 'approve' : 'reject',
+    entity: 'income',
+    entityId: updated.id,
+    amount: updated.amount,
+    summary: updated.category,
+  });
 
   return updated;
 }

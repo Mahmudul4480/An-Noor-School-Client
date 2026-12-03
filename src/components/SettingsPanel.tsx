@@ -53,7 +53,7 @@ export function SettingsPanel({ portal }: { portal?: UserRole | null }) {
   const loggedInRole = (localStorage.getItem('userRole') as UserRole) || 'guardian';
   const view = portal || loggedInRole;
   const isSchoolAdminView = view === 'principal' || view === 'super_admin';
-  const canEdit = isSchoolAdminView && (loggedInRole === 'principal' || loggedInRole === 'super_admin');
+  const canEdit = isSchoolAdminView && (loggedInRole === 'principal' || loggedInRole === 'managing_partner' || loggedInRole === 'super_admin');
   const canManageAccess = canEdit;
   const actor = getCurrentActor();
 
