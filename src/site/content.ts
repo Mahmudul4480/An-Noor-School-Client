@@ -16,7 +16,7 @@ export const site = {
   established: 2023,
   sessionLabel: 'Admission Opens For 2027',
   sessionShort: '2027',
-  email: 'annoorinternationalschool@gmail.com',
+  email: 'info@annoorinternationalschool.com',
   /** Office line. Shown on tel: links and the WhatsApp inquiry button. */
   phone: '+880 1841-587780',
   /** E.164 for tel: links. */
@@ -140,7 +140,7 @@ export const seo = {
     path: '/contact',
     title: 'Contact · An-Noor International School',
     description:
-      'Contact An-Noor International School in Chattogram. Office +880 1841-587780. Email annoorinternationalschool@gmail.com. Near Goni Bakery, Rahamotgonj.',
+      'Contact An-Noor International School in Chattogram. Office +880 1841-587780. Email info@annoorinternationalschool.com. Near Goni Bakery, Rahamotgonj.',
   },
 } as const;
 
