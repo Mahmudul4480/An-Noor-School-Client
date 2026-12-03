@@ -10,6 +10,9 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { getCurrentActorLabel } from './actor';
+import { makeActorStamp } from './actorStamp';
+import { writeActivity } from './activityLog';
+import { feeKindForLineKeys } from './approvalRouting';
 import { isDemoLoginEnabled, waitForAuthUser } from './auth';
 import { fetchAllFeeStructures, resolveClassFeeItems, tuitionFromItems } from './admissions';
 import { ONLINE_PAYMENT_ACCOUNT_ID, recordCollection } from './ledger';
@@ -185,7 +188,10 @@ async function saveInvoice(invoice: StudentInvoice, options?: { isNew?: boolean 
   await waitForAuthUser();
   const payload = omitUndefined({
     ...normalized,
+    feeKind: normalized.feeKind || feeKindForLineKeys((normalized.lineItems || []).map((item) => item.key)),
+    hasConcession: normalized.hasConcession === true,
     generatedAt: options?.isNew ? serverTimestamp() : normalized.generatedAt,
+    updatedBy: makeActorStamp(),
   } as Record<string, unknown>);
   await setDoc(doc(db, INVOICES_COLLECTION, normalized.id), payload, { merge: true });
   return normalized;
@@ -517,8 +523,10 @@ export async function reviewInvoicePayment(params: {
     throw new Error('This invoice payment is not pending Principal approval.');
   }
 
+  const amount = params.invoice.pendingPaymentAmount || params.invoice.totalAmount - params.invoice.paidAmount;
+  let saved: StudentInvoice;
   if (params.action === 'rejected') {
-    return saveInvoice(
+    saved = await saveInvoice(
       normalizeInvoice({
         ...params.invoice,
         paymentApprovalStatus: 'rejected',
@@ -528,20 +536,26 @@ export async function reviewInvoicePayment(params: {
         pendingPaymentReference: '',
       }),
     );
+  } else {
+    const accountId = params.invoice.pendingPaymentAccountId;
+    const paymentMethod = params.invoice.pendingPaymentMethod ?? 'cash';
+    if (!accountId) throw new Error('Payment account missing on this invoice request.');
+    saved = await recordInvoicePayment({
+      invoiceId: params.invoice.id,
+      amount,
+      accountId,
+      paymentMethod: paymentMethod === 'gateway' || paymentMethod === 'online' ? 'cash' : paymentMethod,
+      reference: params.invoice.pendingPaymentReference,
+    });
   }
-
-  const amount = params.invoice.pendingPaymentAmount || params.invoice.totalAmount - params.invoice.paidAmount;
-  const accountId = params.invoice.pendingPaymentAccountId;
-  const paymentMethod = params.invoice.pendingPaymentMethod ?? 'cash';
-  if (!accountId) throw new Error('Payment account missing on this invoice request.');
-
-  return recordInvoicePayment({
-    invoiceId: params.invoice.id,
+  await writeActivity({
+    action: params.action === 'approved' ? 'approve' : 'reject',
+    entity: 'invoice',
+    entityId: params.invoice.id,
     amount,
-    accountId,
-    paymentMethod: paymentMethod === 'gateway' || paymentMethod === 'online' ? 'cash' : paymentMethod,
-    reference: params.invoice.pendingPaymentReference,
+    summary: params.invoice.invoiceNumber,
   });
+  return saved;
 }
 
 export function computeInvoiceStats(invoices: StudentInvoice[]) {

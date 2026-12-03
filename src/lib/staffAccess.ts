@@ -2,7 +2,11 @@ import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc } from
 import { db } from './firebase';
 import { isDemoLoginEnabled, waitForAuthUser } from './auth';
 import { getCurrentActor, getCurrentActorLabel } from './actor';
-import { provisionLoginAccount, type LoginProvisionResult } from './provisionAuth';
+import { provisionLoginAccount, provisionStaffWithReset, type LoginProvisionResult } from './provisionAuth';
+import { makeActorStamp } from './actorStamp';
+import { writeActivity } from './activityLog';
+import { STAFF_MAILBOXES } from './roles';
+import { isTeacherMobile, normalizeBdMobile, teacherAuthEmail } from './teacherLogin';
 import { omitUndefined, toIsoString } from './utils';
 import type { StaffAccessGrant, StaffAccessRole } from '../types';
 
@@ -34,7 +38,11 @@ function normalizeGrant(raw: Partial<StaffAccessGrant>, fallbackId?: string): St
     email,
     name: raw.name?.trim() || email,
     role: (raw.role as StaffAccessRole) || 'accounts',
-    status: raw.status === 'revoked' ? 'revoked' : 'active',
+    status: raw.status === 'revoked' || raw.status === 'pending' || raw.status === 'rejected' ? raw.status : 'active',
+    mobile: raw.mobile,
+    className: raw.className,
+    section: raw.section,
+    uid: raw.uid,
     grantedBy: raw.grantedBy || 'Principal Office',
     grantedByEmail: raw.grantedByEmail,
     grantedAt: toIsoString(raw.grantedAt),
@@ -156,4 +164,129 @@ export async function revokeStaffAccess(email: string): Promise<StaffAccessGrant
 
   await persistGrant(updated);
   return updated;
+}
+
+export async function createStaffMailbox(email: string): Promise<StaffAccessGrant> {
+  const mailbox = STAFF_MAILBOXES.find((row) => row.email === accessDocId(email));
+  if (!mailbox) throw new Error('এই ইমেইল স্টাফ অ্যাকাউন্টের তালিকায় নেই।');
+  const login = await provisionStaffWithReset(mailbox.email);
+  const actor = getCurrentActor();
+  const stamp = makeActorStamp();
+  const existing = await fetchStaffAccessByEmail(mailbox.email);
+  const grant: StaffAccessGrant = {
+    id: mailbox.email,
+    email: mailbox.email,
+    name: existing?.name || mailbox.label,
+    role: mailbox.role,
+    status: 'active',
+    grantedBy: getCurrentActorLabel('Principal Office'),
+    grantedByEmail: actor.email || undefined,
+    grantedAt: existing?.status === 'active' ? existing.grantedAt : new Date().toISOString(),
+    uid: login.uid || existing?.uid,
+  };
+  await persistGrant(grant);
+  if (!isDemoLoginEnabled && login.uid) {
+    await setDoc(doc(db, 'users', login.uid), omitUndefined({
+      role: mailbox.role,
+      email: mailbox.email,
+      name: grant.name,
+      status: 'active',
+      createdBy: stamp,
+      updatedBy: stamp,
+    }), { merge: true });
+  }
+  await writeActivity({
+    action: existing ? 'update' : 'create',
+    entity: 'staffAccess',
+    entityId: mailbox.email,
+    summary: `${mailbox.label} অ্যাকাউন্ট`,
+  });
+  return grant;
+}
+
+export async function createTeacherAccount(input: {
+  name: string;
+  mobile: string;
+  className: string;
+  section?: string;
+  password: string;
+}): Promise<StaffAccessGrant> {
+  const name = input.name.trim();
+  if (!name) throw new Error('শিক্ষকের নাম লিখুন।');
+  if (!isTeacherMobile(input.mobile)) throw new Error('মোবাইল নম্বর ০১ দিয়ে ১১ সংখ্যার হতে হবে।');
+  if (!input.className.trim()) throw new Error('ক্লাস বেছে নিন।');
+  if (!input.password || input.password.trim().length < 6) throw new Error('পাসওয়ার্ড অন্তত ৬ অক্ষর হতে হবে।');
+  const mobile = normalizeBdMobile(input.mobile);
+  const email = teacherAuthEmail(mobile);
+  const login = await provisionLoginAccount(email, input.password.trim());
+  const grant: StaffAccessGrant = {
+    id: email,
+    email,
+    name,
+    role: 'teacher',
+    status: 'pending',
+    mobile,
+    className: input.className.trim(),
+    section: input.section?.trim() || '',
+    uid: login.uid,
+    grantedBy: getCurrentActorLabel('Manager'),
+    grantedByEmail: getCurrentActor().email || undefined,
+    grantedAt: new Date().toISOString(),
+  };
+  await persistGrant(grant);
+  // No users/{uid} role until Principal approves. Until then rules do not treat them as a teacher.
+  await writeActivity({ action: 'create', entity: 'teacher', entityId: email, summary: name });
+  return grant;
+}
+
+export async function reviewTeacherAccount(email: string, action: 'approved' | 'rejected', note?: string): Promise<void> {
+  const grant = await fetchStaffAccessByEmail(email);
+  if (!grant || grant.role !== 'teacher') throw new Error('শিক্ষক অ্যাকাউন্ট পাওয়া যায়নি।');
+  const status = action === 'approved' ? 'active' : 'rejected';
+  const stamp = makeActorStamp();
+  await persistGrant({ ...grant, status, note: note?.trim() || grant.note });
+  if (!isDemoLoginEnabled && grant.uid) {
+    await setDoc(doc(db, 'users', grant.uid), omitUndefined({
+      role: 'teacher',
+      status,
+      email: grant.email,
+      name: grant.name,
+      updatedBy: stamp,
+      approvedBy: action === 'approved' ? stamp : undefined,
+    }), { merge: true });
+  }
+  if (action === 'approved' && !isDemoLoginEnabled) {
+    const { syncTeacherAccessFor } = await import('./teacherAccess');
+    await syncTeacherAccessFor({
+      id: grant.uid || grant.email,
+      employeeId: grant.mobile || grant.email,
+      track: 'teacher',
+      category: 'Teacher',
+      designation: 'Teacher',
+      name: grant.name,
+      email: grant.email,
+      phone: grant.mobile || '',
+      joiningDate: grant.grantedAt,
+      documents: [],
+      duties: [{
+        id: 'class',
+        kind: 'class_teacher',
+        title: 'Class teacher',
+        className: grant.className,
+        section: grant.section,
+        status: 'active',
+        requestedBy: grant.grantedBy,
+        requestedAt: grant.grantedAt,
+      }],
+      status: 'active',
+      createdBy: grant.grantedBy,
+      createdAt: grant.grantedAt,
+    });
+  }
+  await writeActivity({
+    action: action === 'approved' ? 'approve' : 'reject',
+    entity: 'teacher',
+    entityId: grant.email,
+    summary: grant.name,
+  });
 }

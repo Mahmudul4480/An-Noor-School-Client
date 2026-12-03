@@ -1010,7 +1010,9 @@ function SaleModal({
         reference: reference.trim() || undefined,
         note: note.trim() || undefined,
       });
-      const text = saved.income
+      const text = saved.pendingApproval
+        ? `এই বিক্রির দাম নির্ধারিত দামের চেয়ে কম, তাই এটি ছাড় হিসেবে প্রিন্সিপালের অনুমোদনে গেছে। স্টক এখনো কমেনি।`
+        : saved.income
         ? `বিক্রি সেভ হয়েছে। ${item.name} × ${saved.movement.quantity} ${item.unit} — মোট দাম ৳ ${saved.income.amount.toLocaleString('en-BD')} (${saved.income.receiptNumber}) নির্বাচিত অ্যাকাউন্টে জমা হয়েছে। রসিদ তৈরি হয়েছে।`
         : `বিক্রি সেভ হয়েছে। ${item.name} × ${saved.movement.quantity} ${item.unit} স্টক থেকে কমেছে। টাকা ০ বলে ইনকাম এন্ট্রি হয়নি।`;
       await onSold(text, saved.income);

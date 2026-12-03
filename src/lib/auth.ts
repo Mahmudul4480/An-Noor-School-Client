@@ -10,6 +10,14 @@ import { auth, db } from './firebase';
 import { clearActor, persistActor } from './actor';
 import { fetchGuardianByAuthEmail, isGuardianAuthEmail, isMobileNumber, mobileToAuthEmail, normalizeMobile } from './guardians';
 import { peekStaffAccessByEmail } from './staffAccess';
+import { loginHostMessage } from './hosts';
+import { teacherAuthEmail } from './teacherLogin';
+import {
+  isPublicContactEmail,
+  TEACHER_PENDING_MESSAGE,
+  TEACHER_REJECTED_MESSAGE,
+} from './roles';
+import { claimDirectorSession } from './sessions';
 import type { UserRole } from '../types';
 
 export const isDemoLoginEnabled = import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
@@ -58,6 +66,12 @@ export function demoLogin(userId: string, selectedRole: UserRole): UserRole {
       persistLoginIdentity({ email: grant.email, name: grant.name });
       return grant.role;
     }
+    if (grant?.status === 'pending' && grant.role === 'teacher') {
+      throw new Error(TEACHER_PENDING_MESSAGE);
+    }
+    if (grant?.status === 'rejected') {
+      throw new Error(TEACHER_REJECTED_MESSAGE);
+    }
     if (grant?.status === 'revoked' && selectedRole === 'accounts') {
       throw new Error('Your Accounts access has been revoked. Contact the Principal Office.');
     }
@@ -96,18 +110,30 @@ async function resolveUserRole(user: User): Promise<UserRole> {
   if (user.email) {
     const { fetchStaffAccessByEmail } = await import('./staffAccess');
     const grant = await fetchStaffAccessByEmail(user.email);
+    if (grant?.status === 'pending' && grant.role === 'teacher') {
+      throw new Error(TEACHER_PENDING_MESSAGE);
+    }
+    if (grant?.status === 'rejected') {
+      throw new Error(TEACHER_REJECTED_MESSAGE);
+    }
     if (grant?.status === 'active') {
       persistLoginIdentity({ email: grant.email, name: grant.name, uid: user.uid });
       return grant.role;
     }
     if (grant?.status === 'revoked') {
-      throw new Error('Your Accounts access has been revoked. Contact the Principal Office.');
+      throw new Error('এই অ্যাকাউন্টের প্রবেশাধিকার বন্ধ করা হয়েছে। প্রিন্সিপাল অফিসে যোগাযোগ করুন।');
     }
   }
 
   const userDoc = await getDoc(doc(db, 'users', user.uid));
   if (userDoc.exists() && userDoc.data().role) {
     const data = userDoc.data();
+    if (data.role === 'teacher' && data.status === 'pending') {
+      throw new Error(TEACHER_PENDING_MESSAGE);
+    }
+    if (data.role === 'teacher' && data.status === 'rejected') {
+      throw new Error(TEACHER_REJECTED_MESSAGE);
+    }
     persistLoginIdentity({
       email: user.email ?? data.email,
       name: data.name || user.displayName || '',
@@ -121,30 +147,57 @@ async function resolveUserRole(user: User): Promise<UserRole> {
   );
 }
 
-function resolveLoginEmail(input: string): string {
+function resolveLoginEmail(input: string, asTeacher = false): string {
   const trimmed = input.trim();
-  if (isMobileNumber(trimmed)) {
-    return mobileToAuthEmail(trimmed);
-  }
+  if (asTeacher) return teacherAuthEmail(trimmed);
+  if (isMobileNumber(trimmed)) return mobileToAuthEmail(trimmed);
   return trimmed;
 }
 
-export async function firebaseLogin(email: string, password: string): Promise<UserRole> {
-  const loginEmail = resolveLoginEmail(email);
+export async function firebaseLogin(email: string, password: string, options?: { asTeacher?: boolean }): Promise<UserRole> {
+  const loginEmail = resolveLoginEmail(email, options?.asTeacher);
+  if (isPublicContactEmail(loginEmail)) {
+    throw new Error('info@ শুধু যোগাযোগের ঠিকানা। এই ইমেইলে ERP লগইন নেই।');
+  }
   const credential = await signInWithEmailAndPassword(auth, loginEmail, password);
-  const role = await resolveUserRole(credential.user);
-  persistSession(role);
-  persistLoginIdentity({
-    email: credential.user.email ?? loginEmail,
-    uid: credential.user.uid,
-    name: credential.user.displayName ?? undefined,
-  });
-  return role;
+  try {
+    const role = await resolveUserRole(credential.user);
+    const hostMessage = typeof window === 'undefined'
+      ? null
+      : loginHostMessage(window.location.hostname, role, {
+          publicHost: import.meta.env.VITE_PUBLIC_HOST,
+          adminHost: import.meta.env.VITE_ADMIN_HOST,
+        });
+    if (hostMessage) {
+      throw new Error(hostMessage);
+    }
+    persistSession(role);
+    persistLoginIdentity({
+      email: credential.user.email ?? loginEmail,
+      uid: credential.user.uid,
+      name: credential.user.displayName ?? undefined,
+    });
+    if (role === 'director') {
+      await claimDirectorSession();
+    }
+    return role;
+  } catch (error) {
+    localStorage.removeItem('userRole');
+    localStorage.removeItem('guardianMobile');
+    clearActor();
+    await signOut(auth);
+    throw error;
+  }
 }
 
 export async function logout(): Promise<void> {
+  if (!isDemoLoginEnabled && auth.currentUser && localStorage.getItem('userRole') === 'director') {
+    const { releaseDirectorSession } = await import('./sessions');
+    await releaseDirectorSession();
+  }
   localStorage.removeItem('userRole');
   localStorage.removeItem('adminCurrentView');
+  localStorage.removeItem('directorCurrentView');
   localStorage.removeItem('guardianMobile');
   clearActor();
 

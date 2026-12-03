@@ -10,14 +10,23 @@ export const OPENING_STOCK_NOTE = 'প্রাথমিক স্টক';
 /** Income category used when stock is sold. Also listed with the other income categories. */
 export const INVENTORY_SALE_CATEGORY = 'ইনভেন্টরি বিক্রয়';
 
-/** Counter sale income is credited at once. Other categories are left untouched. */
+/** A counter sale under the item's set price is a discount and waits for Principal / MP. */
+export function isBelowSetPrice(unitPrice: number, setPrice: number): boolean {
+  if (!Number.isFinite(setPrice) || setPrice <= 0) return false;
+  if (!Number.isFinite(unitPrice)) return false;
+  return unitPrice + 1e-9 < setPrice;
+}
+
+/** Counter sale income is credited at once, unless the price is below the set price. */
 export function creditInventorySaleNow<T extends { category: string; createdBy?: string; createdAt: string; approvalStatus: string }>(
   entry: T,
   sale: { itemName: string; quantity: number; unit: string; unitPrice: number; movementId: string },
+  opts?: { belowSetPrice?: boolean },
 ): T & {
   approvalStatus: string;
   reviewedBy?: string;
   reviewedAt?: string;
+  belowSetPrice?: boolean;
   saleItemName?: string;
   saleQuantity?: number;
   saleUnit?: string;
@@ -25,11 +34,13 @@ export function creditInventorySaleNow<T extends { category: string; createdBy?:
   saleMovementId?: string;
 } {
   if (entry.category !== INVENTORY_SALE_CATEGORY) return entry;
+  const below = opts?.belowSetPrice === true;
   return {
     ...entry,
-    approvalStatus: 'approved',
-    reviewedBy: entry.createdBy,
-    reviewedAt: entry.createdAt,
+    approvalStatus: below ? 'pending' : 'approved',
+    reviewedBy: below ? undefined : entry.createdBy,
+    reviewedAt: below ? undefined : entry.createdAt,
+    belowSetPrice: below || undefined,
     saleItemName: sale.itemName,
     saleQuantity: sale.quantity,
     saleUnit: sale.unit,

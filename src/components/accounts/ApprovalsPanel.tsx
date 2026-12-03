@@ -20,6 +20,8 @@ import {
   TrendingUp,
   UserPlus,
   Briefcase,
+  Boxes,
+  Lock,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { fetchApprovalQueue, type ApprovalQueueItem } from '../../lib/approvals';
@@ -30,6 +32,8 @@ import { reviewIncomeEntry } from '../../lib/income';
 import { reviewInvoicePayment } from '../../lib/invoices';
 import { fetchAccounts, reviewReverseRequest } from '../../lib/ledger';
 import { reviewDutyAssignment, reviewStaffHire } from '../../lib/staff';
+import { reviewChangeRequest } from '../../lib/changeRequests';
+import { reviewTeacherAccount } from '../../lib/staffAccess';
 import { getCurrentActorLabel } from '../../lib/actor';
 import type { ApprovalDepartment, LedgerAccount } from '../../types';
 
@@ -42,6 +46,9 @@ const KIND_ICON = {
   income: TrendingUp,
   hire: UserPlus,
   duty: Briefcase,
+  dayClose: Lock,
+  change: Boxes,
+  teacher: UserPlus,
 };
 
 interface ApprovalsPanelProps {
@@ -70,7 +77,7 @@ export function ApprovalsPanel({ viewerDepartment, actorName }: ApprovalsPanelPr
         fetchApprovalQueue(viewerDepartment),
         fetchAccounts(),
       ]);
-      setPending(queue.pending);
+      setPending(viewerDepartment === 'accounts' ? queue.pending : queue.actionable);
       setAccounts(accountData);
       setAccountSelections((prev) => {
         const next = { ...prev };
@@ -158,6 +165,10 @@ export function ApprovalsPanel({ viewerDepartment, actorName }: ApprovalsPanelPr
           reviewedBy: actingAs,
           note: notes[item.id],
         });
+      } else if (item.kind === 'change' && item.changeRequestId) {
+        await reviewChangeRequest({ id: item.changeRequestId, action: 'approved', note: notes[item.id] });
+      } else if (item.kind === 'teacher' && item.teacherEmail) {
+        await reviewTeacherAccount(item.teacherEmail, 'approved', notes[item.id]);
       }
       setMessage(`Approved: ${item.title}`);
       await load();
@@ -240,6 +251,10 @@ export function ApprovalsPanel({ viewerDepartment, actorName }: ApprovalsPanelPr
           reviewedBy: actingAs,
           note,
         });
+      } else if (item.kind === 'change' && item.changeRequestId) {
+        await reviewChangeRequest({ id: item.changeRequestId, action: 'rejected', note });
+      } else if (item.kind === 'teacher' && item.teacherEmail) {
+        await reviewTeacherAccount(item.teacherEmail, 'rejected', note);
       }
       setMessage(`Rejected: ${item.title}`);
       await load();
@@ -395,6 +410,12 @@ function ApprovalSection({
                           )}
                         >
                           {item.kind}
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-amber-100 text-amber-800" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>
+                          {item.scopeLabel || 'অপেক্ষমাণ'}
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-blue-50 text-school-blue" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>
+                          অপেক্ষমাণ
                         </span>
                         {!actionable && (
                           <span className="text-[9px] font-bold text-amber-600 uppercase">

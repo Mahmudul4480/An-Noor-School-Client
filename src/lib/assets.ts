@@ -13,7 +13,16 @@ import { getCurrentActorLabel } from './actor';
 import { isDemoLoginEnabled, waitForAuthUser } from './auth';
 import { omitUndefined, toIsoString } from './utils';
 import { createIncomeEntry } from './income';
+import { queuesForApproval } from './approvalGate';
+import { submitChangeRequest, type ChangeAction } from './changeRequests';
 import type { AssetCategory, AssetCondition, AssetLocationLog, AssetStatus, AssetValueLog, SchoolAsset } from '../types';
+
+const ASSET_QUEUED_MESSAGE = 'এই অ্যাসেট পরিবর্তন প্রিন্সিপালের অনুমোদনের জন্য পাঠানো হয়েছে। অনুমোদনের আগে রেজিস্ট্রি বদলাবে না।';
+
+async function queueAsset(action: ChangeAction, summary: string, payload: Record<string, unknown>, amount?: number): Promise<never> {
+  await submitChangeRequest({ action, summary, payload, amount });
+  throw new Error(ASSET_QUEUED_MESSAGE);
+}
 
 const CATEGORIES_COLLECTION = 'assetCategories';
 const ASSETS_COLLECTION = 'schoolAssets';
@@ -300,6 +309,9 @@ export async function createAsset(input: CreateAssetInput): Promise<SchoolAsset>
   if (!input.purchaseValue || input.purchaseValue <= 0) {
     throw new Error('Valid purchase value is required.');
   }
+  if (queuesForApproval()) {
+    await queueAsset('asset.create', `নতুন অ্যাসেট — ${name}`, { ...input, name, assetNumber }, input.purchaseValue);
+  }
 
   const categories = await fetchAssetCategories();
   const category = categories.find((item) => item.id === input.categoryId);
@@ -456,6 +468,9 @@ export async function changeAssetLocation(input: {
 }): Promise<{ asset: SchoolAsset; log: AssetLocationLog }> {
   const toLocation = input.toLocation.trim();
   if (!toLocation) throw new Error('নতুন location লিখুন।');
+  if (queuesForApproval()) {
+    await queueAsset('asset.location', `অ্যাসেট লোকেশন — ${input.asset.name}`, { ...input, toLocation });
+  }
 
   const fromLocation = input.asset.location?.trim() || '—';
   if (fromLocation.toLowerCase() === toLocation.toLowerCase()) {
@@ -563,6 +578,7 @@ export async function revalueAsset(input: {
 }): Promise<{ asset: SchoolAsset; log: AssetValueLog }> {
   assertActive(input.asset);
   if (Number.isNaN(input.percent)) throw new Error('Revaluation percent দিন।');
+  if (queuesForApproval()) await queueAsset('asset.revalue', `অ্যাসেট রিভ্যালু — ${input.asset.name}`, { ...input });
 
   const previous = bookValue(input.asset);
   const next = roundMoney(previous * (1 + input.percent / 100));
@@ -601,6 +617,7 @@ export async function applyAnnualDepreciation(input: {
   if (!canApplyDepreciation(input.asset)) {
     throw new Error('Depreciation ১ বছর পর apply করা যায়। Rate register-এ সেট থাকতে হবে।');
   }
+  if (queuesForApproval()) await queueAsset('asset.depreciate', `অ্যাসেট অবচয় — ${input.asset.name}`, { ...input });
 
   const previous = bookValue(input.asset);
   const percent = Number(input.asset.depreciationRate) || 0;
@@ -638,6 +655,7 @@ export async function removeAsset(input: {
   recordedBy?: string;
 }): Promise<{ asset: SchoolAsset; log: AssetValueLog }> {
   assertActive(input.asset);
+  if (queuesForApproval()) await queueAsset('asset.remove', `অ্যাসেট বাদ — ${input.asset.name}`, { ...input }, input.saleAmount);
   const previous = bookValue(input.asset);
   const now = new Date().toISOString();
   const date = input.date || now.slice(0, 10);

@@ -53,3 +53,17 @@ export async function sendLoginResetEmail(email: string): Promise<void> {
   if (isDemoLoginEnabled) return;
   await sendPasswordResetEmail(auth, loginEmail);
 }
+
+/**
+ * Create a staff Auth user with a random password that is never returned,
+ * then email a password-reset link so the mailbox owner sets their own password.
+ */
+export async function provisionStaffWithReset(email: string): Promise<{
+  status: 'created' | 'already_exists' | 'demo';
+  email: string;
+  uid?: string;
+}> {
+  const created = await provisionLoginAccount(email);
+  await sendLoginResetEmail(created.email);
+  return { status: created.status, email: created.email, uid: created.uid };
+}

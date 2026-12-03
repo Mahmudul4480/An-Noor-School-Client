@@ -35,6 +35,11 @@ import { PrincipalDashboard } from './components/PrincipalDashboard';
 import { PrincipalAnalyticsPage, PrincipalOpsPage, PrincipalStaffPage } from './components/principal/PrincipalPages';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SettingsPanel } from './components/SettingsPanel';
+import { ManagerDashboard } from './components/ManagerDashboard';
+import { ActivityLogPanel } from './components/ActivityLogPanel';
+import { ReadOnlyShield } from './components/common/ReadOnlyShield';
+import { isDirectorRole, isOwnerLevel } from './lib/roles';
+import { claimDirectorSession } from './lib/sessions';
 
 const DashboardPage = () => {
   const navigate = useNavigate();
@@ -48,18 +53,33 @@ const DashboardPage = () => {
     fetchSchoolSettings().then(setSchool).catch(() => undefined);
   }, []);
   
-  // Super Admin view switching logic
-  const [currentView, setCurrentView] = React.useState<UserRole | null>(() => {
+  React.useEffect(() => {
+    if (!isDirectorRole(role)) return;
+    const beat = () => { claimDirectorSession().catch(() => undefined); };
+    beat();
+    const timer = window.setInterval(beat, 2 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [role]);
+
+  // Super Admin and Director can open the other portals. Director stays read-only.
+  const [currentView, setCurrentView] = React.useState<UserRole | 'activity' | null>(() => {
     if (role === 'super_admin') {
       return (localStorage.getItem('adminCurrentView') as UserRole) || null;
     }
+    if (isDirectorRole(role)) {
+      return (localStorage.getItem('directorCurrentView') as UserRole) || null;
+    }
+    if (isOwnerLevel(role)) return 'principal';
     return role;
   });
 
-  const handleSetView = (view: UserRole) => {
+  const handleSetView = (view: UserRole | 'activity') => {
     setCurrentView(view);
     if (role === 'super_admin') {
       localStorage.setItem('adminCurrentView', view);
+    }
+    if (isDirectorRole(role)) {
+      localStorage.setItem('directorCurrentView', view);
     }
     setActiveTab('overview');
   };
@@ -104,6 +124,26 @@ const DashboardPage = () => {
         { icon: <BarChart3 size={20} />, label: "Financials", id: "financials" },
       ]
     },
+    manager: {
+      name: 'Manager',
+      portalName: 'Manager Portal',
+      color: 'bg-indigo-700',
+      accent: 'text-indigo-200',
+      icon: <Shield size={40} />,
+      menu: [
+        { icon: <Shield size={20} />, label: 'অনুমোদন', id: 'overview' },
+      ]
+    },
+    director: {
+      name: 'Director',
+      portalName: 'Director View',
+      color: 'bg-slate-800',
+      accent: 'text-school-gold',
+      icon: <Shield size={40} />,
+      menu: [
+        { icon: <LayoutGrid size={20} />, label: 'পোর্টাল', id: 'overview' },
+      ]
+    },
     principal: {
       name: "Principal Office",
       portalName: "Executive Portal",
@@ -127,7 +167,7 @@ const DashboardPage = () => {
     }
   };
 
-  const activeConfig = currentView ? portalConfigs[currentView] : portalConfigs.super_admin;
+  const activeConfig = (currentView && portalConfigs[currentView as UserRole]) || portalConfigs[role] || portalConfigs.super_admin;
 
   const accountsSidebarSections: Record<string, string> = {
     overview: 'overview',
@@ -160,12 +200,15 @@ const DashboardPage = () => {
           { id: 'teacher', label: 'Teacher', icon: <BookOpen size={32} />, color: 'bg-emerald-600', desc: 'Classroom & Lessons' },
           { id: 'accounts', label: 'Accounts', icon: <Calculator size={32} />, color: 'bg-purple-600', desc: 'Fiscal & Billing' },
           { id: 'principal', label: 'Principal', icon: <Shield size={32} />, color: 'bg-school-gold text-school-blue', desc: 'School Operations' },
+          { id: 'manager', label: 'Manager', icon: <Calculator size={32} />, color: 'bg-indigo-700', desc: 'ফি অনুমোদন' },
+          { id: 'activity', label: 'কার্যক্রম লগ', icon: <Shield size={32} />, color: 'bg-slate-800', desc: 'কে কী করেছে' },
         ].map((p) => (
           <motion.button
             key={p.id}
+            data-readonly-allow
             whileHover={{ scale: 1.05, y: -5 }}
             whileTap={{ scale: 0.95 }}
-            onClick={() => handleSetView(p.id as UserRole)}
+            onClick={() => handleSetView(p.id as UserRole | 'activity')}
             className="bg-white p-8 rounded-[2.5rem] border-2 border-school-border hover:border-school-gold shadow-xl shadow-blue-900/5 text-left group transition-all"
           >
             <div className={cn("w-16 h-16 rounded-2xl flex items-center justify-center mb-6 text-white transition-transform group-hover:rotate-6", p.color)}>
@@ -183,7 +226,7 @@ const DashboardPage = () => {
   );
 
   const renderDashboard = () => {
-    if (role === 'super_admin' && !currentView) {
+    if ((role === 'super_admin' || isDirectorRole(role)) && !currentView) {
       return renderAdminPortal();
     }
 
@@ -191,7 +234,9 @@ const DashboardPage = () => {
       return <SettingsPanel portal={currentView} />;
     }
 
-    if (currentView === 'principal' && (role === 'principal' || role === 'super_admin') && ['analytics', 'staff', 'ops'].includes(activeTab)) {
+    if (currentView === 'activity') return <ActivityLogPanel />;
+
+    if (currentView === 'principal' && (isOwnerLevel(role) || isDirectorRole(role)) && ['analytics', 'staff', 'ops'].includes(activeTab)) {
       return (
         <ErrorBoundary key={activeTab} label={`principal-${activeTab}`}>
           {activeTab === 'analytics' ? <PrincipalAnalyticsPage /> : activeTab === 'staff' ? <PrincipalStaffPage /> : <PrincipalOpsPage />}
@@ -226,12 +271,15 @@ const DashboardPage = () => {
             activeSection={accountsSidebarSections[activeTab] ?? 'overview'}
           />
         );
-      case 'principal': return <PrincipalDashboard />;
+      case 'manager': return <ManagerDashboard />;
+      case 'principal':
+      case 'managing_partner': return <PrincipalDashboard />;
       default: return <GuardianDashboard />;
     }
   };
 
   return (
+    <ReadOnlyShield>
     <div className="min-h-screen bg-school-light-gray flex font-sans">
       {/* Sidebar */}
       <motion.aside 
@@ -283,13 +331,15 @@ const DashboardPage = () => {
             </button>
           ))}
           
-          {role === 'super_admin' && sidebarOpen && (
+          {(role === 'super_admin' || isDirectorRole(role)) && sidebarOpen && (
             <div className="mt-8 pt-8 border-t border-school-border px-2">
                <p className="text-[9px] font-black text-school-muted uppercase tracking-widest mb-4">Master Controls</p>
                <button 
+                 data-readonly-allow
                  onClick={() => {
                    setCurrentView(null);
                    localStorage.removeItem('adminCurrentView');
+                   localStorage.removeItem('directorCurrentView');
                  }}
                  className="w-full flex items-center gap-4 px-4 py-3 bg-slate-900 text-school-gold rounded-xl font-black text-xs uppercase tracking-widest shadow-lg shadow-black/20 hover:scale-105 transition-all"
                >
@@ -327,7 +377,8 @@ const DashboardPage = () => {
               )}>Settings</span>
             )}
           </button>
-          <button 
+          <button
+            data-readonly-allow
             onClick={async () => {
                 await logout();
                 navigate('/login');
@@ -394,6 +445,7 @@ const DashboardPage = () => {
         </div>
       </main>
     </div>
+    </ReadOnlyShield>
   );
 };
 

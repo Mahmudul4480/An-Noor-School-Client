@@ -9,6 +9,8 @@ import {
   getFirebaseAuthErrorMessage,
   isDemoLoginEnabled,
 } from './lib/auth';
+import { currentHostKind } from './lib/hosts';
+import { showToast } from './lib/toast';
 
 const LoginPage = () => {
   const navigate = useNavigate();
@@ -20,6 +22,11 @@ const LoginPage = () => {
   const [error, setError] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [showPassword, setShowPassword] = React.useState(false);
+  const [badField, setBadField] = React.useState<'userId' | 'password' | ''>('');
+  const hostKind = currentHostKind();
+  const [entry, setEntry] = React.useState<'guardian' | 'staff' | 'teacher'>(hostKind === 'admin' ? 'staff' : 'guardian');
+  const teacherEntry = entry === 'teacher';
+  const showStaffChoices = hostKind === 'admin' || hostKind === 'open';
 
   const roles = [
     { id: 'guardian', label: 'Guardian', icon: <GraduationCap size={18} /> },
@@ -34,14 +41,21 @@ const LoginPage = () => {
     setLoading(true);
 
     try {
+      if (!formData.userId.trim()) {
+        setBadField('userId');
+        throw new Error(teacherEntry ? 'মোবাইল নম্বর লিখুন।' : 'ইমেইল বা মোবাইল লিখুন।');
+      }
       if (isDemoLoginEnabled) {
         demoLogin(formData.userId, role);
       } else {
-        await firebaseLogin(formData.userId, formData.password);
+        await firebaseLogin(formData.userId, formData.password, { asTeacher: teacherEntry });
       }
       navigate('/dashboard');
     } catch (err) {
-      setError(getFirebaseAuthErrorMessage(err));
+      const message = getFirebaseAuthErrorMessage(err);
+      setError(message);
+      setBadField(message.includes('পাসওয়ার্ড') || message.includes('password') ? 'password' : 'userId');
+      showToast('error', 'লগইন হয়নি', message);
     } finally {
       setLoading(false);
     }
@@ -116,14 +130,36 @@ const LoginPage = () => {
             </div>
           )}
 
+          {showStaffChoices && !isDemoLoginEnabled && (
+            <div className="grid grid-cols-2 gap-3 mb-6" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>
+              {([
+                ['staff', 'স্টাফ ইমেইল'],
+                ['teacher', 'শিক্ষক মোবাইল'],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => { setEntry(id); setBadField(''); setError(''); }}
+                  className={`px-4 py-3 rounded-2xl text-xs font-black ${entry === id ? 'bg-school-blue text-white' : 'bg-slate-50 text-school-muted border'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <form className="space-y-6" onSubmit={handleLogin}>
             <div>
-              <label className="block text-xs font-black text-school-blue uppercase tracking-widest mb-2">
+              <label className="block text-xs font-black text-school-blue uppercase tracking-widest mb-2" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>
                 {isDemoLoginEnabled
                   ? role === 'guardian'
                     ? 'Guardian ID / Email'
                     : 'Employee ID / Email'
-                  : 'Email or Mobile'}
+                  : teacherEntry
+                    ? 'মোবাইল নম্বর'
+                    : hostKind === 'public'
+                      ? 'অভিভাবকের মোবাইল'
+                      : 'স্টাফ ইমেইল'}
               </label>
               <div className="relative">
                 <input
@@ -137,7 +173,7 @@ const LoginPage = () => {
                         ? 'e.g. 01712345678'
                         : 'you@example.com'
                   }
-                  className="w-full px-5 py-4 bg-slate-50 border border-school-border rounded-2xl focus:ring-2 focus:ring-school-blue outline-none transition-all pl-12 font-medium"
+                  className={`w-full px-5 py-4 bg-slate-50 border rounded-2xl focus:ring-2 focus:ring-school-blue outline-none transition-all pl-12 font-medium ${badField === 'userId' ? 'border-red-500 ring-2 ring-red-200' : 'border-school-border'}`}
                   value={formData.userId}
                   onChange={(e) => setFormData({ ...formData, userId: e.target.value })}
                   required
@@ -163,7 +199,7 @@ const LoginPage = () => {
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••"
                   autoComplete="current-password"
-                  className="w-full px-5 py-4 bg-slate-50 border border-school-border rounded-2xl focus:ring-2 focus:ring-school-blue outline-none transition-all pl-12 pr-12 font-medium"
+                  className={`w-full px-5 py-4 bg-slate-50 border rounded-2xl focus:ring-2 focus:ring-school-blue outline-none transition-all pl-12 pr-12 font-medium ${badField === 'password' ? 'border-red-500 ring-2 ring-red-200' : 'border-school-border'}`}
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   required={!isDemoLoginEnabled}

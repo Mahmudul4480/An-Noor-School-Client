@@ -18,11 +18,14 @@ import {
   ArrowUpRight,
   UserCheck,
   School,
+  ScrollText,
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, LineChart, Line } from 'recharts';
 import { cn } from '../lib/utils';
 import { ApprovalsPanel } from './accounts/ApprovalsPanel';
-import { AccessControlPanel } from './AccessControlPanel';
+import { StaffAccountsPanel } from './StaffAccountsPanel';
+import { ActivityLogPanel } from './ActivityLogPanel';
+import { isDirectorRole, isOwnerLevel } from '../lib/roles';
 import { CoordinatorOfficePanel } from './staff/CoordinatorOfficePanel';
 import { StaffDirectoryPanel } from './staff/StaffDirectoryPanel';
 import { GuardDutyPanel } from './staff/GuardDutyPanel';
@@ -65,7 +68,9 @@ const PrincipalDashboardInner = () => {
   const [detail, setDetail] = React.useState<DetailKind | null>(null);
   // Drill-down is Principal / super_admin only — Accounts never sees it.
   const role = localStorage.getItem('userRole');
-  const canDrill = role === 'principal' || role === 'super_admin';
+  const canDrill = isOwnerLevel(role);
+  const showStaffAccounts = isOwnerLevel(role);
+  const showActivity = isOwnerLevel(role) || isDirectorRole(role);
 
   React.useEffect(() => {
     fetchPrincipalData().then(setData).catch(() => setData(null));
@@ -100,13 +105,14 @@ const PrincipalDashboardInner = () => {
   const tabs = [
     { id: 'overview', label: 'Command Center', icon: <LayoutGrid size={16} /> },
     { id: 'approvals', label: 'Approval Hub', icon: <Shield size={16} /> },
-    { id: 'access', label: 'Accounts Access', icon: <UserCheck size={16} /> },
+    { id: 'access', label: 'স্টাফ অ্যাকাউন্ট', icon: <UserCheck size={16} /> },
+    { id: 'activity', label: 'কার্যক্রম লগ', icon: <ScrollText size={16} /> },
     { id: 'staff', label: 'Staff Directory', icon: <Users size={16} /> },
     { id: 'coordinators', label: 'Coordinators', icon: <School size={16} /> },
     { id: 'guards', label: 'গার্ড ডিউটি', icon: <Shield size={16} /> },
     { id: 'teaching', label: 'উপস্থিতি ও সিলেবাস', icon: <UserCheck size={16} /> },
     { id: 'analytics', label: 'Oversight', icon: <TrendingUp size={16} /> },
-  ];
+  ].filter((tab) => (tab.id === 'access' ? showStaffAccounts : true) && (tab.id === 'activity' ? showActivity : true));
 
   return (
     <div className="p-6 space-y-6">
@@ -243,9 +249,15 @@ const PrincipalDashboardInner = () => {
           </motion.div>
         )}
 
-        {activeSubTab === 'access' && (
+        {activeSubTab === 'access' && showStaffAccounts && (
           <motion.div key="access" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-            <AccessControlPanel />
+            <StaffAccountsPanel />
+          </motion.div>
+        )}
+
+        {activeSubTab === 'activity' && showActivity && (
+          <motion.div key="activity" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <ActivityLogPanel />
           </motion.div>
         )}
 
