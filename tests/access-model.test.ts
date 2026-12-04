@@ -73,11 +73,22 @@ describe('approval routing', () => {
       tuitionReduction: { standardAmount: 4500, reducedAmount: 4000, reason: 'x', reducedBy: 'a', reducedAt: 't' },
     }), 'principal');
   });
-  it('lets the manager approve tuition and admission fees only', () => {
+  it('lets the manager approve every collection fee, and keeps discounts with the principal', () => {
     assert.equal(feeKindForCategory('Monthly Tuition'), 'tuition');
     assert.equal(feeKindForCategory('Admission Fee'), 'admission');
+    assert.equal(feeKindForCategory('Sports Fee'), 'other');
+    assert.equal(feeKindForCategory('Development Fee'), 'other');
+    assert.equal(feeKindForCategory('Students Welfare Fee'), 'other');
+    assert.equal(feeKindForCategory('Educational Excursions Fee'), 'other');
+    assert.equal(feeKindForCategory('Library & Laboratory Fee'), 'other');
+    assert.equal(feeKindForCategory('Admission Form'), 'admission');
+    assert.equal(feeKindForCategory('Asset Sale'), 'general');
+    assert.equal(feeKindForCategory('ইনভেন্টরি বিক্রয়'), 'general');
     assert.equal(feeRecordApprover({ feeKind: 'tuition' }), 'manager');
+    assert.equal(feeRecordApprover({ feeKind: 'other' }), 'manager');
     assert.equal(feeRecordApprover({ feeKind: 'admission', hasConcession: true }), 'principal');
+    assert.equal(feeRecordApprover({ feeKind: 'other', hasConcession: true }), 'principal');
+    assert.equal(feeRecordApprover({ feeKind: 'general' }), 'principal');
     assert.equal(feeRecordApprover({ feeKind: 'other', belowSetPrice: true }), 'principal');
   });
   it('treats principal and managing partner as one level', () => {

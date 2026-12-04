@@ -6,13 +6,16 @@ import { Wallet, Landmark, Smartphone, Plus, Loader2, ArrowLeftRight, Globe, Rot
 import { getCurrentActorLabel } from '../../lib/actor';
 import { cn, dhakaToday, formatSignedBdt } from '../../lib/utils';
 import { addAccount, computeAllBalances, fetchAccounts, fetchEntries, fetchReverseRequests, hasPendingReverseRequest, isEntryReversed, isPettyCashAccount, requestReverseEntry, transferBetweenAccounts } from '../../lib/ledger';
+import { accountFieldDefaults, accountFieldError, formatAccountLabel } from '../../lib/accountLabel';
 import type { LedgerAccount, LedgerAccountType, LedgerEntry, ReverseRequest } from '../../types';
+import { showToast } from '../../lib/toast';
 
 const TYPE_ICON: Record<LedgerAccountType, React.ReactNode> = {
   cash: <Wallet size={18} />,
   bank: <Landmark size={18} />,
   mobile: <Smartphone size={18} />,
   online: <Globe size={18} />,
+  nominal: <Wallet size={18} />,
 };
 
 const TYPE_STYLE: Record<LedgerAccountType, string> = {
@@ -20,6 +23,7 @@ const TYPE_STYLE: Record<LedgerAccountType, string> = {
   bank: 'bg-blue-50 text-school-blue',
   mobile: 'bg-pink-50 text-pink-500',
   online: 'bg-violet-50 text-violet-600',
+  nominal: 'bg-slate-100 text-slate-500',
 };
 
 export function LedgerPanel() {
@@ -29,7 +33,7 @@ export function LedgerPanel() {
   const [loading, setLoading] = React.useState(true);
   const [showAddAccount, setShowAddAccount] = React.useState(false);
   const [showTransfer, setShowTransfer] = React.useState(false);
-  const [newAccount, setNewAccount] = React.useState({ name: '', type: 'bank' as LedgerAccountType, openingBalance: '' });
+  const [newAccount, setNewAccount] = React.useState({ name: '', type: 'bank' as LedgerAccountType, openingBalance: '', accountNumber: '', bankName: '' });
   const [transfer, setTransfer] = React.useState({
     fromAccountId: '',
     toAccountId: '',
@@ -123,8 +127,10 @@ export function LedgerPanel() {
   const handleAddAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!newAccount.name.trim()) {
-      setError('Account name দিন।');
+    const fieldError = accountFieldError(newAccount);
+    if (fieldError) {
+      setError(fieldError);
+      showToast('error', fieldError);
       return;
     }
     setBusy(true);
@@ -133,8 +139,11 @@ export function LedgerPanel() {
         name: newAccount.name,
         type: newAccount.type,
         openingBalance: parseFloat(newAccount.openingBalance) || 0,
+        accountNumber: newAccount.accountNumber,
+        bankName: newAccount.bankName,
+        statement: newAccount.type === 'nominal' ? 'discount' : 'money',
       });
-      setNewAccount({ name: '', type: 'bank', openingBalance: '' });
+      setNewAccount({ name: '', type: 'bank', openingBalance: '', accountNumber: '', bankName: '' });
       setShowAddAccount(false);
       await load();
     } catch (err) {
@@ -232,19 +241,38 @@ export function LedgerPanel() {
           >
             <input
               type="text"
-              placeholder="Account name"
+              placeholder="অ্যাকাউন্টের নাম"
               value={newAccount.name}
               onChange={(e) => setNewAccount({ ...newAccount, name: e.target.value })}
               className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold outline-none"
             />
+            <input
+              type="text"
+              placeholder="অ্যাকাউন্ট নম্বর"
+              value={newAccount.accountNumber}
+              onChange={(e) => setNewAccount({ ...newAccount, accountNumber: e.target.value })}
+              className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold outline-none"
+            />
+            <input
+              type="text"
+              placeholder="ব্যাংকের নাম"
+              value={newAccount.bankName}
+              onChange={(e) => setNewAccount({ ...newAccount, bankName: e.target.value })}
+              className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold outline-none"
+            />
             <select
               value={newAccount.type}
-              onChange={(e) => setNewAccount({ ...newAccount, type: e.target.value as LedgerAccountType })}
+              onChange={(e) => {
+                const type = e.target.value as LedgerAccountType;
+                const defaults = accountFieldDefaults(type);
+                setNewAccount({ ...newAccount, type, accountNumber: newAccount.accountNumber || defaults.accountNumber, bankName: defaults.bankName || newAccount.bankName });
+              }}
               className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold outline-none"
             >
               <option value="cash">Cash</option>
               <option value="bank">Bank</option>
-              <option value="mobile">Mobile (MFS)</option>
+              <option value="mobile">bKash / MFS</option>
+              <option value="nominal">ছাড় খাত</option>
             </select>
             <input
               type="number"
@@ -281,7 +309,7 @@ export function LedgerPanel() {
               >
                 {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
-                    From: {account.name}
+                    From: {formatAccountLabel(account)}
                   </option>
                 ))}
               </select>
@@ -292,7 +320,7 @@ export function LedgerPanel() {
               >
                 {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
-                    To: {account.name}
+                    To: {formatAccountLabel(account)}
                   </option>
                 ))}
               </select>

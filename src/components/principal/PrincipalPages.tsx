@@ -10,6 +10,7 @@ import { computeInventoryStats, fetchInventoryItems, fetchInventoryLots, fetchIn
 import { fetchApprovalStats } from '../../lib/approvals';
 import { fetchPendingDayCloses } from '../../lib/dayClose';
 import type { StaffMember } from '../../types';
+import { staffGroupLabel, staffGroupOf } from '../../lib/staffGroups';
 
 const tk = (n: number) => `৳ ${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
 const card = 'bg-white rounded-[2rem] p-6 border border-school-border shadow-sm';
@@ -28,7 +29,7 @@ const Loading = ({ error }: { error?: string | null }) => (
 const Stat = ({ label, value, sub }: { label: string; value: string; sub?: string }) => (
   <div className={card}>
     <p className="text-[10px] font-black text-school-muted uppercase tracking-widest mb-1">{label}</p>
-    <h4 className={`font-black tracking-tight ${value === 'Not tracked yet' ? 'text-slate-400 text-lg' : 'text-school-blue text-2xl'}`}>{value}</h4>
+    <h4 className={`font-black tracking-tight ${value === 'এখনো ট্র্যাক হচ্ছে না' ? 'text-slate-400 text-lg' : 'text-school-blue text-2xl'}`}>{value}</h4>
     {sub && <p className="text-[10px] font-bold text-school-muted mt-1">{sub}</p>}
   </div>
 );
@@ -37,7 +38,7 @@ const NotTracked = ({ items }: { items: string[] }) => (
   <div className={card}>
     <h3 className={h}>এখনো ট্র্যাক করা হয় না</h3>
     <div className="space-y-2">{items.map((i) => (
-      <div key={i} className="flex justify-between p-3 bg-slate-50 rounded-xl text-[11px] font-black text-school-blue"><span>{i}</span><span className="text-slate-400">Not tracked yet</span></div>
+      <div key={i} className="flex justify-between p-3 bg-slate-50 rounded-xl text-[11px] font-black text-school-blue"><span>{i}</span><span className="text-slate-400">এখনো ট্র্যাক হচ্ছে না</span></div>
     ))}</div>
   </div>
 );
@@ -79,8 +80,8 @@ export function PrincipalAnalyticsPage() {
         <Stat label="আদায় বাকি" value={tk(dues.total)} sub={`${dues.rows.length} জন • ${dues.rows.filter((r) => r.overdue).length} overdue`} />
         <Stat label="সক্রিয় ছাত্র/ছাত্রী" value={String(enroll.count)} />
         <Stat label="এই মাসের ভর্তি" value={String(admMonth.length)} sub={`মোট ভর্তি আবেদন ${data.admissions.length}`} />
-        <Stat label="Academic results" value="Not tracked yet" />
-        <Stat label="Student attendance" value="Not tracked yet" />
+        <Stat label="Academic results" value="এখনো ট্র্যাক হচ্ছে না" />
+        <Stat label="Student attendance" value="এখনো ট্র্যাক হচ্ছে না" />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className={`${card} h-[340px]`}>
@@ -140,14 +141,15 @@ export function PrincipalStaffPage() {
   return (
     <div className="p-6 space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Stat label="সক্রিয় শিক্ষক" value={String(count((s) => s.status === 'active' && s.track === 'teacher'))} />
-        <Stat label="সক্রিয় স্টাফ" value={String(count((s) => s.status === 'active' && s.track === 'staff'))} />
+        <Stat label="সক্রিয় শিক্ষক" value={String(count((s) => s.status === 'active' && staffGroupOf(s) === 'teacher'))} />
+        <Stat label="সক্রিয় স্টাফ" value={String(count((s) => s.status === 'active' && staffGroupOf(s) === 'staff'))} />
+        <Stat label="অফিস অ্যাডমিন" value={String(count((s) => s.status === 'active' && staffGroupOf(s) === 'office_admin'))} />
         <Stat label="নিয়োগ অনুমোদনের অপেক্ষায়" value={String(count((s) => s.status === 'pending_approval'))} />
         <Stat label="দায়িত্ব অনুমোদনের অপেক্ষায়" value={String(pendingDuties)} />
         <Stat label="লগইন একাউন্ট (users)" value={String(users.length)} sub={[...roles.entries()].map(([r, n]) => `${r}: ${n}`).join(' • ') || undefined} />
-        <Stat label="Staff KPI" value="Not tracked yet" />
-        <Stat label="Staff attendance" value="Not tracked yet" />
-        <Stat label="Leave / Payroll" value="Not tracked yet" />
+        <Stat label="Staff KPI" value="এখনো ট্র্যাক হচ্ছে না" />
+        <Stat label="Staff attendance" value="এখনো ট্র্যাক হচ্ছে না" />
+        <Stat label="Leave / Payroll" value="এখনো ট্র্যাক হচ্ছে না" />
       </div>
       <div className={card}>
         <h3 className={h}>স্টাফ তালিকা ({staff.length})</h3>
@@ -157,7 +159,7 @@ export function PrincipalStaffPage() {
           </tr></thead><tbody>{staff.map((s) => (
             <tr key={s.id} className="border-t">
               <td className={td}>{s.name || '—'}</td><td className={td}>{s.designation || '—'}</td>
-              <td className={td}>{s.track === 'teacher' ? 'শিক্ষক' : 'স্টাফ'}</td><td className={td}>{STATUS_BN[s.status] ?? s.status ?? '—'}</td>
+              <td className={td}>{staffGroupLabel(staffGroupOf(s))}</td><td className={td}>{STATUS_BN[s.status] ?? s.status ?? '—'}</td>
               <td className={td}>{typeof s.joiningDate === 'string' ? s.joiningDate : '—'}</td><td className={td}>{Array.isArray(s.duties) ? s.duties.length : 0}</td>
             </tr>
           ))}</tbody></table></div>
@@ -201,7 +203,7 @@ export function PrincipalOpsPage() {
         <Stat label="ইনভেন্টরি আইটেম" value={inv ? String(inv.itemCount) : 'No data'} sub={inv ? `স্টক মূল্য ${tk(inv.stockValue)}` : undefined} />
         <Stat label="কম স্টক" value={String(low.length)} />
         <Stat label="এই মাসে ইনভেন্টরি বিক্রি" value={inv ? tk(inv.monthSaleAmount) : 'No data'} sub={inv ? `${inv.monthSaleQty} পিস` : undefined} />
-        <Stat label="Transport / Maintenance" value="Not tracked yet" />
+        <Stat label="Transport / Maintenance" value="এখনো ট্র্যাক হচ্ছে না" />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className={card}>

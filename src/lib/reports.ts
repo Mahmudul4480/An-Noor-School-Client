@@ -4,12 +4,26 @@ import { admissionPaidAmount, fetchAdmissions } from './admissions';
 import { bookValue, fetchAssets, isAssetActive } from './assets';
 import { fetchExpenses } from './expenses';
 import { fetchInvoices } from './invoices';
-import { computeAllBalances, fetchAccounts, fetchEntries } from './ledger';
+import { computeAllBalances, effectiveEntries, fetchAccounts, fetchEntries } from './ledger';
 import type { Admission, Expense, FinancialOverview, FinancialSummary, StudentInvoice } from '../types';
 
 function inRange(dateIso: string, from: string, to: string): boolean {
   const date = dateIso.slice(0, 10);
   return date >= from && date <= to;
+}
+
+function discountInRange(
+  admissions: Admission[],
+  entries: Parameters<typeof effectiveEntries>[0],
+  from: string,
+  to: string,
+): number {
+  const ledger = effectiveEntries(entries).filter((entry) => entry.relatedType === 'discount' && inRange(entry.date, from, to));
+  const covered = new Set(ledger.map((entry) => entry.relatedId));
+  const legacy = admissions
+    .filter((admission) => admission.status === 'approved' && inRange(admission.updatedAt, from, to) && (admission.totalDiscount || 0) > 0 && !covered.has(admission.id))
+    .reduce((sum, admission) => sum + admission.totalDiscount, 0);
+  return ledger.reduce((sum, entry) => sum + entry.amount, 0) + legacy;
 }
 
 function monthRange(year: number, month: number): { from: string; to: string } {
@@ -79,11 +93,12 @@ export async function getFinancialOverview(): Promise<FinancialOverview> {
           (expense.approvalStatus === 'approved' || expense.approvalStatus === undefined),
       )
       .reduce((sum, expense) => sum + expense.amount, 0);
+    const monthDiscount = discountInRange(admissions, entries, from, to);
 
     monthlyFlow.push({
       name,
-      revenue: admissionRevenue + feeRevenue,
-      expense: monthExpense,
+      revenue: admissionRevenue + feeRevenue + monthDiscount,
+      expense: monthExpense + monthDiscount,
     });
   }
 
@@ -140,7 +155,7 @@ export async function getFinancialSummary(
   const admissionCollections = admissionsInRange.reduce((sum, admission) => sum + admissionPaidAmount(admission), 0);
   const feeCollections = invoicesInRange.reduce((sum, invoice) => sum + invoice.paidAmount, 0);
   const totalCollections = admissionCollections + feeCollections;
-  const totalDiscountsGiven = admissionsInRange.reduce((sum, admission) => sum + admission.totalDiscount, 0);
+  const totalDiscountsGiven = discountInRange(admissions, entries, from, to);
   const totalExpenses = expensesInRange.reduce((sum, expense) => sum + expense.amount, 0);
   const netCashFlow = totalCollections - totalExpenses;
   const accountBalances = computeAllBalances(accounts, entries);
@@ -187,10 +202,11 @@ export function exportSummaryToPdf(summary: FinancialSummary) {
     body: [
       ['Admission Collections', formatCurrency(summary.admissionCollections)],
       ['Fee / Invoice Collections', formatCurrency(summary.feeCollections)],
-      ['Total Collections', formatCurrency(summary.totalCollections)],
-      ['Total Discounts Given', formatCurrency(summary.totalDiscountsGiven)],
+      ['Gross Fee Revenue', formatCurrency(summary.totalCollections + summary.totalDiscountsGiven)],
+      ['Discount', formatCurrency(summary.totalDiscountsGiven)],
+      ['Net Collections', formatCurrency(summary.totalCollections)],
       ['Total Expenses', formatCurrency(summary.totalExpenses)],
-      ['Net Cash Flow', formatCurrency(summary.netCashFlow)],
+      ['Net Income', formatCurrency(summary.netCashFlow)],
     ],
     theme: 'grid',
     headStyles: { fillColor: [30, 58, 138] },

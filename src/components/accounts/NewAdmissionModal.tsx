@@ -25,7 +25,11 @@ import { showToast } from '../../lib/toast';
 import { prepareStampPhoto, STAMP_PHOTO } from '../../lib/imageUtils';
 import { fetchAccounts, ONLINE_PAYMENT_ACCOUNT_ID } from '../../lib/ledger';
 import { getCurrentActorLabel } from '../../lib/actor';
-import { CLASS_OPTIONS, GENDER_OPTIONS, sectionsForClass } from '../../lib/schoolConstants';
+import { CLASS_OPTIONS, GENDER_OPTIONS } from '../../lib/schoolConstants';
+import { SHIFT_OPTIONS } from '../../lib/shifts';
+import { DISCOUNT_REASONS, composeDiscountReason, discountReasonError } from '../../lib/discountReasons';
+import { formatAccountLabel } from '../../lib/accountLabel';
+import { FEE_DISCOUNT_ACCOUNT_ID } from '../../lib/feeRecognition';
 import type { Admission, AdmissionDiscount, FeeStructureItem, InventoryItem, LedgerAccount } from '../../types';
 
 type StockDraft = { id: string; itemId: string; quantity: string; unitPrice: string; accountId: string };
@@ -48,15 +52,6 @@ function readStockDoc(id: string, data: Record<string, unknown>): InventoryItem 
   };
 }
 
-const DISCOUNT_REASON_PRESETS = [
-  'Sibling Discount',
-  "Teacher's Child",
-  'Staff Discount',
-  'Merit Scholarship',
-  'Financial Hardship',
-  'Other',
-];
-
 interface NewAdmissionModalProps {
   onClose: () => void;
   onCreated: (admission: Admission) => void;
@@ -65,12 +60,16 @@ interface NewAdmissionModalProps {
 export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps) {
   const [feeItems, setFeeItems] = React.useState<FeeStructureItem[]>(DEFAULT_FEE_ITEMS);
   const [concessionAmount, setConcessionAmount] = React.useState('');
-  const [concessionReason, setConcessionReason] = React.useState('');
+  const [concessionReasonCode, setConcessionReasonCode] = React.useState('');
+  const [concessionReasonNote, setConcessionReasonNote] = React.useState('');
+  const [discountAccountId, setDiscountAccountId] = React.useState('');
   const [paidAmountInput, setPaidAmountInput] = React.useState('');
   const [paidTouched, setPaidTouched] = React.useState(false);
   const [reduceOpen, setReduceOpen] = React.useState(false);
   const [reducedTuition, setReducedTuition] = React.useState('');
-  const [reduceReason, setReduceReason] = React.useState('');
+  const [tuitionDiscount, setTuitionDiscount] = React.useState('');
+  const [reduceReasonCode, setReduceReasonCode] = React.useState('');
+  const [reduceReasonNote, setReduceReasonNote] = React.useState('');
   const [reduceBy, setReduceBy] = React.useState(() => getCurrentActorLabel(''));
   const [form, setForm] = React.useState({
     studentName: '',
@@ -79,7 +78,7 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
     dob: '',
     gender: '',
     classApplied: '',
-    section: '',
+    shift: '' as '' | 'day' | 'morning',
     birthRegNo: '',
     guardianName: '',
     guardianContact: '',
@@ -180,8 +179,9 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
 
   const concessionAmountNum = parseFloat(concessionAmount) || 0;
 
+  const concessionReason = composeDiscountReason(concessionReasonCode, concessionReasonNote);
   const activeDiscounts: AdmissionDiscount[] = concessionAmountNum > 0
-    ? [{ itemKey: 'overall', amount: concessionAmountNum, reason: concessionReason }]
+    ? [{ itemKey: 'overall', amount: concessionAmountNum, reason: concessionReason, reasonCode: concessionReasonCode, accountId: discountAccountId || FEE_DISCOUNT_ACCOUNT_ID }]
     : [];
 
   const standardTuition = feeItems.find((item) => item.key === 'tuitionFee')?.amount ?? 0;
@@ -245,13 +245,13 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
     if (!form.studentName.trim()) errs.studentName = 'শিক্ষার্থীর নাম লিখুন';
     if (!form.gender) errs.gender = 'লিঙ্গ নির্বাচন করুন';
     if (!form.classApplied) errs.classApplied = 'ক্লাস নির্বাচন করুন';
-    if (sectionsForClass(form.classApplied).length > 0 && !form.section) errs.section = 'সেকশন নির্বাচন করুন';
+    if (!form.shift) errs.shift = 'শিফট নির্বাচন করুন';
     if (!form.academicYear.trim()) errs.academicYear = 'শিক্ষাবর্ষ লিখুন';
     if (birthRegFile && !form.birthRegNo.trim()) errs.birthRegNo = 'জন্ম নিবন্ধন নম্বর লিখুন';
     if (!form.guardianName.trim()) errs.guardianName = 'অভিভাবকের নাম লিখুন';
     if (!form.guardianContact.trim()) errs.guardianContact = 'অভিভাবকের মোবাইল নম্বর লিখুন';
     setFieldErrors(errs);
-    const order = ['studentName', 'gender', 'classApplied', 'section', 'academicYear', 'birthRegNo', 'guardianName', 'guardianContact'];
+    const order = ['studentName', 'gender', 'classApplied', 'shift', 'academicYear', 'birthRegNo', 'guardianName', 'guardianContact'];
     const first = order.find((k) => errs[k]);
     if (first) {
       const el = document.getElementById(`field-${first}`);
@@ -271,8 +271,13 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
         focusField('reducedTuition', `কমানো টিউশন ফি নিয়মিত ফি (৳ ${standardTuition.toLocaleString()}) থেকে কম হতে হবে`);
         return;
       }
-      if (!reduceReason.trim()) {
-        focusField('reduceReason', 'টিউশন ফি কেন কমানো হলো, কারণ লিখুন');
+      const tuitionReasonError = discountReasonError(reduceReasonCode, reduceReasonNote);
+      if (tuitionReasonError) {
+        focusField('reduceReason', tuitionReasonError);
+        return;
+      }
+      if (!discountAccountId) {
+        focusField('discountAccount', 'ছাড় কোন খাতে যাবে, অ্যাকাউন্ট বেছে নিন');
         return;
       }
       if (!reduceBy.trim()) {
@@ -287,8 +292,13 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
         focusField('concessionAmount', `ছাড়ের পরিমাণ বেশি হয়ে গেছে। সর্বোচ্চ ৳ ${maxConcession.toLocaleString()} ছাড় দেওয়া যাবে (টিউশন ফি বাদে)।`);
         return;
       }
-      if (!concessionReason.trim()) {
-        focusField('concessionReason', 'ছাড় (Concession) দিলে তার কারণ লিখুন');
+      const concessionError = discountReasonError(concessionReasonCode, concessionReasonNote);
+      if (concessionError) {
+        focusField('concessionReason', concessionError);
+        return;
+      }
+      if (!discountAccountId) {
+        focusField('discountAccount', 'ছাড় কোন খাতে যাবে, অ্যাকাউন্ট বেছে নিন');
         return;
       }
     }
@@ -404,7 +414,9 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
           ? {
               standardAmount: standardTuition,
               reducedAmount: reducedTuitionNum,
-              reason: reduceReason.trim(),
+              reason: composeDiscountReason(reduceReasonCode, reduceReasonNote),
+              reasonCode: reduceReasonCode,
+              discountAccountId: discountAccountId || FEE_DISCOUNT_ACCOUNT_ID,
               reducedBy: reduceBy.trim(),
               reducedAt: new Date().toISOString(),
             }
@@ -487,23 +499,24 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
                   error={fieldErrors.classApplied}
                   label="Class Applied *"
                   value={form.classApplied}
-                  onChange={(v) => setForm({ ...form, classApplied: v, section: sectionsForClass(v).includes(form.section) ? form.section : '' })}
+                  onChange={(v) => setForm({ ...form, classApplied: v })}
                   options={CLASS_OPTIONS}
                   placeholder="Select class..."
                   required
                 />
-                {sectionsForClass(form.classApplied).length > 0 && (
-                  <FormSelect
-                    name="section"
-                  error={fieldErrors.section}
-                  label="Section *"
-                    value={form.section}
-                    onChange={(v) => setForm({ ...form, section: v })}
-                    options={sectionsForClass(form.classApplied)}
-                    placeholder="Select section..."
-                    required
-                  />
-                )}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-school-muted uppercase tracking-widest">শিফট *</label>
+                  <select
+                    id="field-shift"
+                    value={form.shift}
+                    onChange={(event) => setForm({ ...form, shift: event.target.value as 'day' | 'morning' })}
+                    className={cn('w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-xs font-bold outline-none', fieldErrors.shift ? 'border-red-500 ring-2 ring-red-300 bg-red-50' : 'border-slate-100')}
+                  >
+                    <option value="">শিফট বেছে নিন</option>
+                    {SHIFT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                  {fieldErrors.shift && <p className="text-[11px] font-bold text-red-600">{fieldErrors.shift}</p>}
+                </div>
                 <FormInput name="academicYear" error={fieldErrors.academicYear} label="Academic Year *" value={form.academicYear} onChange={(v) => setForm({ ...form, academicYear: v })} />
               </div>
             </section>
@@ -699,7 +712,7 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
                             >
                               <option value="">অ্যাকাউন্ট</option>
                               {collectionAccounts.map((account) => (
-                                <option key={account.id} value={account.id}>{account.name}</option>
+                                <option key={account.id} value={account.id}>{formatAccountLabel(account)}</option>
                               ))}
                             </select>
                           </td>
@@ -781,7 +794,7 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
                         >
                           <option value="">অ্যাকাউন্ট</option>
                           {collectionAccounts.map((account) => (
-                            <option key={account.id} value={account.id}>{account.name}</option>
+                            <option key={account.id} value={account.id}>{formatAccountLabel(account)}</option>
                           ))}
                         </select>
                         <span id={`inv-total-${draft.id}`} className="block mt-1 font-black text-school-blue">মোট দাম ৳ {liveSaleTotal(draft.quantity, draft.unitPrice).total.toLocaleString('en-BD')}</span>
@@ -798,12 +811,30 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
                     বিশেষ ক্ষেত্রে মাসিক টিউশন ফি কমানো (নিয়মিত ৳ {standardTuition.toLocaleString()}) — পরের মাসগুলোর টিউশন বিলও এই টাকায় হবে
                   </p>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <FormInput name="reducedTuition" label="নতুন মাসিক টিউশন ফি (৳) *" type="number" value={reducedTuition}
-                      onChange={(v) => { setReducedTuition(v); setFieldErrors((p) => { const n = { ...p }; delete n.reducedTuition; return n; }); }}
-                      placeholder="যেমন 4000" error={fieldErrors.reducedTuition} />
-                    <FormInput name="reduceReason" label="কমানোর কারণ *" value={reduceReason}
-                      onChange={(v) => { setReduceReason(v); setFieldErrors((p) => { const n = { ...p }; delete n.reduceReason; return n; }); }}
-                      placeholder="যেমন: ভাই-বোন একসাথে পড়ে" error={fieldErrors.reduceReason} />
+                    <FormInput name="reducedTuition" label="সম্মত মাসিক টিউশন (৳) *" type="number" value={reducedTuition}
+                      onChange={(v) => {
+                        setReducedTuition(v);
+                        const next = parseFloat(v);
+                        setTuitionDiscount(Number.isFinite(next) ? String(Math.max(0, standardTuition - next)) : '');
+                        setFieldErrors((p) => { const n = { ...p }; delete n.reducedTuition; return n; });
+                      }}
+                      placeholder="যেমন 4500" error={fieldErrors.reducedTuition} />
+                    <FormInput name="tuitionDiscount" label="ছাড় (৳)" type="number" value={tuitionDiscount}
+                      onChange={(v) => {
+                        setTuitionDiscount(v);
+                        const next = parseFloat(v);
+                        if (Number.isFinite(next)) setReducedTuition(String(Math.max(0, standardTuition - next)));
+                      }}
+                      placeholder="যেমন 500" />
+                    <label className="text-[10px] font-black text-school-muted uppercase">কারণ *
+                      <select id="field-reduceReason" value={reduceReasonCode} onChange={(event) => setReduceReasonCode(event.target.value)} className={cn('mt-1 w-full px-3 py-2 rounded-xl border text-xs font-bold', fieldErrors.reduceReason ? 'border-red-500 bg-red-50' : 'border-slate-200 bg-white')}>
+                        <option value="">বেছে নিন</option>
+                        {DISCOUNT_REASONS.map((reason) => <option key={reason.value} value={reason.value}>{reason.label}</option>)}
+                      </select>
+                    </label>
+                    {reduceReasonCode === 'other' && (
+                      <FormInput name="reduceReasonNote" label="অন্যান্য কারণ *" value={reduceReasonNote} onChange={setReduceReasonNote} />
+                    )}
                     <FormInput name="reduceBy" label="কে কমালেন (নাম/পদবি) *" value={reduceBy}
                       onChange={(v) => { setReduceBy(v); setFieldErrors((p) => { const n = { ...p }; delete n.reduceBy; return n; }); }}
                       placeholder="যেমন: Principal" error={fieldErrors.reduceBy} />
@@ -842,21 +873,30 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
                   </div>
                   <div className="md:col-span-2 space-y-1.5">
                     <label className="text-[10px] font-black text-school-muted uppercase tracking-widest">Reason / Note *</label>
-                    <input
-                      type="text"
-                      list="discount-reason-presets"
+                    <select
                       id="field-concessionReason"
-                      value={concessionReason}
-                      onChange={(e) => { setConcessionReason(e.target.value); setFieldErrors((p) => { const n = { ...p }; delete n.concessionReason; return n; }); }}
-                      placeholder="e.g. Sibling Discount, Merit Scholarship..."
-                      className={cn('w-full px-4 py-2.5 border rounded-xl text-xs font-bold outline-none focus:ring-2 ring-school-gold/20', fieldErrors.concessionReason ? 'border-red-500 ring-2 ring-red-300 bg-red-50' : 'bg-slate-50 border-slate-100')}
-
-                    />
-                    <datalist id="discount-reason-presets">
-                      {DISCOUNT_REASON_PRESETS.map((preset) => (
-                        <option key={preset} value={preset} />
+                      value={concessionReasonCode}
+                      onChange={(event) => { setConcessionReasonCode(event.target.value); setFieldErrors((prev) => { const next = { ...prev }; delete next.concessionReason; return next; }); }}
+                      className={cn('w-full px-4 py-2.5 border rounded-xl text-xs font-bold outline-none', fieldErrors.concessionReason ? 'border-red-500 ring-2 ring-red-300 bg-red-50' : 'bg-slate-50 border-slate-100')}
+                    >
+                      <option value="">কারণ বেছে নিন</option>
+                      {DISCOUNT_REASONS.map((reason) => <option key={reason.value} value={reason.value}>{reason.label}</option>)}
+                    </select>
+                    {concessionReasonCode === 'other' && (
+                      <input value={concessionReasonNote} onChange={(event) => setConcessionReasonNote(event.target.value)} placeholder="কারণ লিখুন" className="mt-2 w-full px-4 py-2.5 border rounded-xl text-xs font-bold" />
+                    )}
+                    <select
+                      id="field-discountAccount"
+                      value={discountAccountId}
+                      onChange={(event) => setDiscountAccountId(event.target.value)}
+                      className={cn('mt-2 w-full px-4 py-2.5 border rounded-xl text-xs font-bold', fieldErrors.discountAccount ? 'border-red-500 bg-red-50' : 'bg-white border-slate-200')}
+                    >
+                      <option value="">ছাড়ের খাত</option>
+                      <option value={FEE_DISCOUNT_ACCOUNT_ID}>ছাড়</option>
+                      {accounts.filter((account) => account.type === 'nominal' && account.id !== FEE_DISCOUNT_ACCOUNT_ID).map((account) => (
+                        <option key={account.id} value={account.id}>{formatAccountLabel(account)}</option>
                       ))}
-                    </datalist>
+                    </select>
                   </div>
                 </div>
               </div>

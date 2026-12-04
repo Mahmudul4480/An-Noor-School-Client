@@ -102,6 +102,7 @@ export async function fetchStudents(): Promise<Student[]> {
         name: data.name ?? '',
         class: data.class ?? '',
         section: data.section,
+        shift: data.shift === 'day' || data.shift === 'morning' ? data.shift : undefined,
         roll: data.roll,
         guardianName: data.guardianName,
         guardianContact: data.guardianContact ?? '',
@@ -191,6 +192,7 @@ export interface UpdateStudentInput {
   name: string;
   class: string;
   section?: string;
+  shift?: 'day' | 'morning';
   roll?: string;
   guardianName?: string;
   guardianContact: string;
@@ -212,7 +214,8 @@ export async function updateStudent(input: UpdateStudentInput): Promise<Student>
     ...existing,
     name: input.name.trim(),
     class: input.class,
-    section: input.section?.trim() || undefined,
+    section: input.section !== undefined ? (input.section.trim() || undefined) : existing.section,
+    shift: input.shift !== undefined ? input.shift : existing.shift,
     roll: input.roll?.trim() || undefined,
     guardianName: input.guardianName?.trim() || undefined,
     guardianContact: input.guardianContact.trim(),
@@ -293,6 +296,7 @@ export function filterStudents(students: Student[], searchTerm: string): Student
       student.name,
       student.class,
       student.section,
+      student.shift,
       student.guardianContact,
       student.guardianName,
     ]

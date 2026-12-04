@@ -18,9 +18,10 @@ import { isDemoLoginEnabled, waitForAuthUser } from './auth';
 import { addStudent, getNextStudentId, updateStudentStatus } from './students';
 import { feeAccountPostings } from './admissionLines';
 import { restoreSoldQuantity } from './inventory';
-import { recordCollection, recordReversal } from './ledger';
+import { FEE_DISCOUNT_ACCOUNT_ID } from './feeRecognition';
+import { recordCollection, recordFeeDiscount, recordReversal } from './ledger';
 import { generateReceiptNumber } from './receipts';
-import { cancelInvoice, createManualInvoice, formatBillingMonth } from './invoices';
+import { cancelInvoice, createManualInvoice, formatBillingMonth, generateRemainingTuitionForStudent } from './invoices';
 import { dhakaToday, omitUndefined } from './utils';
 import { normalizeMobile, provisionGuardianLogin } from './guardians';
 import type {
@@ -174,6 +175,7 @@ function normalizeAdmission(id: string, data: Record<string, unknown>): Admissio
     gender: data.gender ? String(data.gender) : undefined,
     classApplied: String(data.classApplied ?? ''),
     section: data.section ? String(data.section) : undefined,
+    shift: data.shift === 'day' || data.shift === 'morning' ? data.shift : undefined,
     birthRegNo: data.birthRegNo ? String(data.birthRegNo) : undefined,
     birthRegDocUrl: data.birthRegDocUrl ? String(data.birthRegDocUrl) : undefined,
     birthRegDocName: data.birthRegDocName ? String(data.birthRegDocName) : undefined,
@@ -493,6 +495,7 @@ export interface CreateAdmissionInput {
   gender?: string;
   classApplied: string;
   section?: string;
+  shift?: 'day' | 'morning';
   birthRegNo?: string;
   birthRegDocUrl?: string;
   birthRegDocName?: string;
@@ -534,6 +537,7 @@ export async function prepareAdmission(input: CreateAdmissionInput): Promise<Adm
     gender: input.gender,
     classApplied: input.classApplied,
     section: input.section,
+    shift: input.shift,
     birthRegNo: input.birthRegNo,
     birthRegDocUrl: input.birthRegDocUrl,
     birthRegDocName: input.birthRegDocName,
@@ -681,6 +685,21 @@ export async function actOnApproval(params: {
       if (postings.length) {
         updated.paymentRecorded = true;
         updated.accountPostings = postings;
+        const waiver = updated.tuitionReduction
+          ? Math.max(0, updated.tuitionReduction.standardAmount - updated.tuitionReduction.reducedAmount)
+          : 0;
+        const discountAccountId = updated.discounts.find((discount) => discount.accountId)?.accountId
+          || updated.tuitionReduction?.discountAccountId
+          || FEE_DISCOUNT_ACCOUNT_ID;
+        await recordFeeDiscount({
+          gross: updated.grossTotal + waiver,
+          discount: updated.totalDiscount + waiver,
+          net: paidNow,
+          discountAccountId,
+          reference: `Admission — ${updated.studentName} (${updated.formSerial})`,
+          relatedId: updated.id,
+          date,
+        });
       }
     }
 
@@ -690,6 +709,7 @@ export async function actOnApproval(params: {
       name: admission.studentName,
       class: admission.classApplied,
       section: admission.section,
+      shift: admission.shift,
       guardianName: admission.guardianName,
       guardianContact: admission.guardianContact,
       guardianEmail: admission.guardianEmail,
@@ -705,6 +725,13 @@ export async function actOnApproval(params: {
     };
 
     await addStudent(student);
+    if (admission.tuitionReduction && admission.tuitionReduction.reducedAmount < admission.tuitionReduction.standardAmount) {
+      try {
+        await generateRemainingTuitionForStudent(student);
+      } catch (invoiceErr) {
+        console.error('Remaining tuition invoices could not be created', invoiceErr);
+      }
+    }
 
     const guardianLogin = await provisionGuardianLogin({
       mobile: admission.guardianContact,

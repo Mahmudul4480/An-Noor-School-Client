@@ -8,7 +8,7 @@ import { writeActivity } from './activityLog';
 import { feeKindForCategory } from './approvalRouting';
 import { isDemoLoginEnabled, waitForAuthUser } from './auth';
 import { assertDayAcceptsMoney } from './dayClose';
-import { recordCollection } from './ledger';
+import { recordCollection, recordFeeDiscount } from './ledger';
 import { dhakaToday, omitUndefined, toIsoString } from './utils';
 import type { Admission, IncomeEntry } from '../types';
 
@@ -97,6 +97,9 @@ export interface CreateIncomeInput {
   reference?: string;
   note?: string;
   createdBy?: string;
+  discountAmount?: number;
+  discountReason?: string;
+  discountAccountId?: string;
 }
 
 /** Validates and builds a pending income row. Does not write it. */
@@ -125,7 +128,11 @@ export async function buildPendingIncomeEntry(input: CreateIncomeInput): Promise
     createdAt: new Date().toISOString(),
     approvalStatus: 'pending',
     feeKind: feeKindForCategory(input.category),
-    hasConcession: false,
+    hasConcession: (Number(input.discountAmount) || 0) > 0,
+    grossAmount: (Number(input.amount) || 0) + (Number(input.discountAmount) || 0),
+    discountAmount: Number(input.discountAmount) || 0,
+    discountReason: input.discountReason?.trim() || undefined,
+    discountAccountId: input.discountAccountId,
   });
 }
 
@@ -177,6 +184,17 @@ export async function reviewIncomeEntry(params: {
       date: updated.date,
       note: updated.reference ? `Ref: ${updated.reference}` : updated.note,
     });
+    if ((updated.discountAmount ?? 0) > 0) {
+      await recordFeeDiscount({
+        gross: updated.grossAmount || updated.amount + (updated.discountAmount ?? 0),
+        discount: updated.discountAmount ?? 0,
+        net: updated.amount,
+        discountAccountId: updated.discountAccountId,
+        reference: `Income — ${updated.category}: ${updated.description}`,
+        relatedId: updated.id,
+        date: updated.date,
+      });
+    }
   }
 
   if (isDemoLoginEnabled) {

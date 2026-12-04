@@ -16,7 +16,8 @@ import {
 import { getCurrentActorLabel } from '../lib/actor';
 import { cn } from '../lib/utils';
 import type { Admission, LedgerAccount, ParsedStudentRow, Student } from '../types';
-import { CLASS_OPTIONS, GENDER_OPTIONS, sectionsForClass } from '../lib/schoolConstants';
+import { CLASS_OPTIONS, GENDER_OPTIONS } from '../lib/schoolConstants';
+import { SHIFT_OPTIONS, shiftLabel } from '../lib/shifts';
 import {
   ACCEPTED_STUDENT_FILE_TYPES,
   downloadStudentTemplate,
@@ -48,6 +49,7 @@ export function StudentManagement() {
     name: '',
     class: '',
     section: '',
+    shift: '' as '' | 'day' | 'morning',
     roll: '',
     guardianName: '',
     guardianContact: '',
@@ -138,6 +140,7 @@ export function StudentManagement() {
       name: student.name,
       class: student.class,
       section: student.section ?? '',
+      shift: student.shift ?? '',
       roll: student.roll ?? '',
       guardianName: student.guardianName ?? '',
       guardianContact: student.guardianContact,
@@ -167,7 +170,8 @@ export function StudentManagement() {
         studentId: editingStudent.studentId,
         name: editForm.name,
         class: editForm.class,
-        section: editForm.section || undefined,
+        section: editingStudent.section,
+        shift: editForm.shift || undefined,
         roll: editForm.roll || undefined,
         guardianName: editForm.guardianName || undefined,
         guardianContact: editForm.guardianContact,
@@ -321,7 +325,7 @@ export function StudentManagement() {
                 <tr className="text-school-muted font-black border-b border-school-border uppercase tracking-widest">
                   <th className="pb-4">Student ID</th>
                   <th className="pb-4">Class</th>
-                  <th className="pb-4">Section</th>
+                  <th className="pb-4">শিফট</th>
                   <th className="pb-4">Guardian Contact</th>
                   <th className="pb-4">Dashboard Status</th>
                   <th className="pb-4 text-right">Actions</th>
@@ -342,7 +346,7 @@ export function StudentManagement() {
                         <p className="text-[9px] font-bold text-school-muted uppercase">{student.name}</p>
                       </td>
                       <td className="py-5 font-black text-school-blue uppercase">{student.class}</td>
-                      <td className="py-5 text-slate-500 font-medium">{student.section || '—'}</td>
+                      <td className="py-5 text-slate-500 font-medium">{shiftLabel(student.shift) || student.section || '—'}</td>
                       <td className="py-5 text-slate-500 font-medium">{student.guardianContact}</td>
                       <td className="py-5">
                         <span
@@ -558,10 +562,8 @@ export function StudentManagement() {
               <form onSubmit={handleSaveEdit} className="p-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Field label="Student Name *" value={editForm.name} onChange={(v) => setEditForm({ ...editForm, name: v })} />
-                  <Field label="Class *" value={editForm.class} onChange={(v) => setEditForm({ ...editForm, class: v, section: sectionsForClass(v).includes(editForm.section) ? editForm.section : '' })} selectOptions={[...CLASS_OPTIONS]} />
-                  {sectionsForClass(editForm.class).length > 0 && (
-                    <Field label="Section" value={editForm.section} onChange={(v) => setEditForm({ ...editForm, section: v })} selectOptions={[...sectionsForClass(editForm.class)]} />
-                  )}
+                  <Field label="Class *" value={editForm.class} onChange={(v) => setEditForm({ ...editForm, class: v })} selectOptions={[...CLASS_OPTIONS]} />
+                  <Field label="শিফট" value={shiftLabel(editForm.shift)} onChange={(v) => setEditForm({ ...editForm, shift: v === 'মর্নিং শিফট' ? 'morning' : v === 'ডে শিফট' ? 'day' : '' })} selectOptions={SHIFT_OPTIONS.map((option) => option.label)} />
                   <Field label="Roll" value={editForm.roll} onChange={(v) => setEditForm({ ...editForm, roll: v })} />
                   <Field label="Guardian Name" value={editForm.guardianName} onChange={(v) => setEditForm({ ...editForm, guardianName: v })} />
                   <Field label="Guardian Contact *" value={editForm.guardianContact} onChange={(v) => setEditForm({ ...editForm, guardianContact: v })} />

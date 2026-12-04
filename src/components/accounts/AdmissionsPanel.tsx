@@ -211,7 +211,7 @@ function AdmissionRow({
               {admission.studentName} • {admission.formSerial}
             </p>
             <p className="text-[9px] font-bold text-school-muted uppercase tracking-widest mt-1">
-              {admission.classApplied} {admission.section ? `• ${admission.section}` : ''} • ৳{' '}
+              {admission.classApplied} {admission.shift === 'day' ? '• ডে শিফট' : admission.shift === 'morning' ? '• মর্নিং শিফট' : admission.section ? `• ${admission.section}` : ''} • ৳{' '}
               {(admission.grandTotal ?? 0).toLocaleString()}
               {admission.studentId ? ` • Student ID: ${admission.studentId}` : ''}
               {admission.createdAt ? ` • Submitted ${formatDateTime(admission.createdAt)}` : ''}

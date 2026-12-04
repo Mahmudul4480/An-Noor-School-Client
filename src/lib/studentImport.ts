@@ -11,6 +11,7 @@ const COLUMN_ALIASES: Record<StudentField, string[]> = {
   name: ['name', 'student name', 'full name', 'studentname', 'student'],
   class: ['class', 'grade', 'class name', 'classname'],
   section: ['section', 'sec', 'group'],
+  shift: ['shift', 'শিফট', 'day', 'morning'],
   roll: ['roll', 'roll no', 'roll number', 'rollno'],
   guardianName: ['guardianname', 'guardian name', 'parent name', 'parent'],
   guardianContact: ['guardiancontact', 'guardian contact', 'phone', 'mobile', 'contact', 'guardian phone'],

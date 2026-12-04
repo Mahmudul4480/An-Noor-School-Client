@@ -7,6 +7,7 @@ import { dayCloseStatus, getDailySummary, getDayCloseRecord, submitDayClose } fr
 import type { DayCloseRecord } from '../../types';
 import { showToast } from '../../lib/toast';
 import { cn, formatDateTime, formatSignedBdt } from '../../lib/utils';
+import { DayCloseExports } from './DayCloseExports';
 
 export function DayClosePanel() {
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -105,6 +106,7 @@ export function DayClosePanel() {
             onChange={(e) => setDate(e.target.value)}
             className="px-4 py-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold outline-none"
           />
+          <DayCloseExports date={date} />
         </div>
 
         {error && (

@@ -284,7 +284,7 @@ export function InventoryPanel() {
                   <th className="pb-4">Store</th>
                   <th className="pb-4">Class</th>
                   <th className="pb-4 text-right">Quantity</th>
-                  <th className="pb-4 text-right">Rate</th>
+                  <th className="pb-4 text-right">একক ক্রয়মূল্য</th>
                   <th className="pb-4 text-right">Student ৳</th>
                   <th className="pb-4 text-right">Out</th>
                   <th className="pb-4 text-right">Remaining</th>
@@ -325,8 +325,8 @@ export function InventoryPanel() {
                       <td className="py-4 font-bold text-slate-500">{item.className}</td>
                       <td className="py-4 text-right font-bold text-school-blue">{item.purchasedQty}</td>
                       <td className="py-4 text-right font-bold text-slate-500">
-                        {nextLot ? nextLot.unitCost : item.costRate}
-                        <span className="block text-[9px] font-bold text-school-muted uppercase">FIFO out</span>
+                        {item.costRate}
+                        <span className="block text-[9px] font-bold text-school-muted">একক ক্রয়মূল্য{nextLot && nextLot.unitCost !== item.costRate ? ` · পরের লট ${nextLot.unitCost}` : ''}</span>
                       </td>
                       <td className="py-4 text-right font-bold text-school-gold">
                         {itemPurpose(item) === 'school' ? '—' : item.studentPrice}
@@ -833,7 +833,7 @@ function ItemFormModal({
         )}
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label={form.purpose === 'school' ? 'Cost Rate ৳' : 'Cost Rate ৳ (Staff price)'} htmlFor="stock-cost-rate">
+          <Field label="একক ক্রয়মূল্য (৳)" htmlFor="stock-cost-rate">
             <input
               id="stock-cost-rate"
               ref={refs.costRate}
@@ -1393,7 +1393,7 @@ function RestockModal({
               required
             />
           </Field>
-          <Field label="Purchase Rate ৳">
+          <Field label="একক ক্রয়মূল্য (৳)">
             <input
               type="number"
               min={0}

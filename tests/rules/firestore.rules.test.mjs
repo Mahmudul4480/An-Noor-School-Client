@@ -448,6 +448,12 @@ describe('owner, manager and director access', () => {
     await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'incomeEntries/fee-1'), { approvalStatus: 'pending', feeKind: 'tuition', amount: 4500, hasConcession: false }));
     await assertSucceeds(updateDoc(doc(ctx.manager, 'incomeEntries/fee-1'), { approvalStatus: 'approved', feeKind: 'tuition', hasConcession: false }));
   });
+  it('manager approves a sports fee and cannot approve a general income', async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'incomeEntries/fee-sports'), { approvalStatus: 'pending', feeKind: 'other', category: 'Sports Fee', amount: 800, hasConcession: false }));
+    await assertSucceeds(updateDoc(doc(ctx.manager, 'incomeEntries/fee-sports'), { approvalStatus: 'approved', feeKind: 'other', hasConcession: false }));
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'incomeEntries/fee-rent'), { approvalStatus: 'pending', feeKind: 'general', category: 'Hall Rent', amount: 500 }));
+    await assertFails(updateDoc(doc(ctx.manager, 'incomeEntries/fee-rent'), { approvalStatus: 'approved', feeKind: 'general' }));
+  });
   it('manager cannot approve a concession or a below-price sale', async () => {
     await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'incomeEntries/fee-2'), { approvalStatus: 'pending', feeKind: 'admission', amount: 1000, hasConcession: true }));
     await assertFails(updateDoc(doc(ctx.manager, 'incomeEntries/fee-2'), { approvalStatus: 'approved', feeKind: 'admission', hasConcession: true }));
