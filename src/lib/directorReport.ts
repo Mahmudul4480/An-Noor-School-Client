@@ -322,8 +322,8 @@ export async function getDirectorBriefing(
 
   const classRows: DirectorClassRow[] = classNames.map((className) => {
     const inClass = students.filter((student) => canonicalClass(student.class) === className);
-    const active = inClass.filter((student) => student.status !== 'Inactive');
-    const left = inClass.filter((student) => student.status === 'Inactive').length;
+    const active = inClass.filter((student) => student.status !== 'Inactive' && student.status !== 'left');
+    const left = inClass.filter((student) => student.status === 'Inactive' || student.status === 'left').length;
     const newStudents = admissions.filter(
       (admission) =>
         admission.status === 'approved' &&

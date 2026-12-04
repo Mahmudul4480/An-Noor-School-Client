@@ -16,6 +16,7 @@ import { ResultsPanel } from './teacher/ResultsPanel';
 import { NoticesPanel } from './teacher/NoticesPanel';
 import { CoordinatorOverview } from './teacher/CoordinatorOverview';
 import { tasksForDuties, tabsForDuties } from '../lib/teacherTasks';
+import { useT } from '../i18n';
 import type { CoordinatorEvaluation, DutyAssignment, StaffMember } from '../types';
 
 type Student = RosterEntry;
@@ -62,21 +63,25 @@ const Stat = ({ label, value, sub }: { label: string; value: string | number; su
   </div>
 );
 
-const NotTracked = () => (
+const NotTracked = () => {
+  const { t } = useT();
+  return (
   <div className={card}>
-    <h3 className={h}>{NOT_TRACKED}</h3>
+    <h3 className={h}>{t('common.notTracked')}</h3>
     <div className="space-y-2">
       {NOT_TRACKED_ITEMS.map((i) => (
         <div key={i} className="flex justify-between gap-3 p-3 bg-slate-50 rounded-xl text-[11px] font-black text-school-blue">
-          <span>{i}</span><span className="text-slate-400 whitespace-nowrap">{NOT_TRACKED}</span>
+          <span>{i}</span><span className="text-slate-400 whitespace-nowrap">{t('common.notTracked')}</span>
         </div>
       ))}
     </div>
   </div>
-);
+  );
+};
 
 function DutyList({ duties }: { duties: DutyAssignment[] }) {
-  if (!duties.length) return <p className="text-sm text-school-muted text-center py-6">কোনো দায়িত্ব দেওয়া হয়নি</p>;
+  const { t } = useT();
+  if (!duties.length) return <p className="text-sm text-school-muted text-center py-6">{t('teacher.noDuty')}</p>;
   return (
     <div className="space-y-2">
       {duties.map((d) => (
@@ -98,6 +103,7 @@ function DutyList({ duties }: { duties: DutyAssignment[] }) {
 }
 
 function TeacherDashboardInner({ activeTab, onTabChange }: { activeTab?: string; onTabChange?: (id: string) => void }) {
+  const { t } = useT();
   const [localTab, setLocalTab] = React.useState('overview');
   const tab = activeTab ?? localTab;
   const setTab = (id: string) => { setLocalTab(id); onTabChange?.(id); };
@@ -149,18 +155,18 @@ function TeacherDashboardInner({ activeTab, onTabChange }: { activeTab?: string;
   const noticeRows = rows.filter((row) => row.kinds.some((kind) => kind === 'ক্লাস টিচার' || kind === 'Class Teacher'));
 
   const tabs = [
-    { id: 'overview', label: 'সারসংক্ষেপ', icon: <Calendar size={16} /> },
-    { id: 'students', label: 'আমার ছাত্র', icon: <Users size={16} /> },
-    { id: 'attendance', label: 'উপস্থিতি', icon: <CheckSquare size={16} /> },
-    { id: 'results', label: 'ফলাফল', icon: <BookOpen size={16} /> },
-    { id: 'notices', label: 'নোটিশ', icon: <MessageSquare size={16} /> },
-    { id: 'curriculum', label: 'সিলেবাস / কারিকুলাম', icon: <BookMarked size={16} /> },
-    { id: 'duties', label: 'আমার দায়িত্ব', icon: <ClipboardList size={16} /> },
-    { id: 'feedback', label: 'কো-অর্ডিনেটর মূল্যায়ন', icon: <MessageSquare size={16} /> },
-    ...(isCoordinator ? [{ id: 'coordinator', label: 'কোঅর্ডিনেটর', icon: <School size={16} /> }] : []),
+    { id: 'overview', label: t('menu.summary'), icon: <Calendar size={16} /> },
+    { id: 'students', label: t('menu.myStudents'), icon: <Users size={16} /> },
+    { id: 'attendance', label: t('menu.attendance'), icon: <CheckSquare size={16} /> },
+    { id: 'results', label: t('menu.results'), icon: <BookOpen size={16} /> },
+    { id: 'notices', label: t('menu.notices'), icon: <MessageSquare size={16} /> },
+    { id: 'curriculum', label: t('menu.curriculum'), icon: <BookMarked size={16} /> },
+    { id: 'duties', label: t('menu.duties'), icon: <ClipboardList size={16} /> },
+    { id: 'feedback', label: t('menu.feedback'), icon: <MessageSquare size={16} /> },
+    ...(isCoordinator ? [{ id: 'coordinator', label: t('menu.coordinator'), icon: <School size={16} /> }] : []),
   ].filter((item) => allowedTabs.has(item.id) || (item.id === 'coordinator' && isCoordinator));
 
-  if (loading) return <p className="p-10 text-center text-sm text-school-muted">লোড হচ্ছে…</p>;
+  if (loading) return <p className="p-10 text-center text-sm text-school-muted">{t('empty.loading')}</p>;
   if (error) return <p className="p-10 text-center text-sm text-red-500">ডাটা লোড করা যায়নি: {error}</p>;
 
   return (
@@ -193,15 +199,15 @@ function TeacherDashboardInner({ activeTab, onTabChange }: { activeTab?: string;
       {tab === 'overview' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <Stat label="আমার ক্লাস/সেকশন" value={rows.length} />
-            <Stat label="আমার ছাত্র (Active)" value={myStudents.length} />
-            <Stat label="চলমান দায়িত্ব" value={activeCount} sub={pendingCount ? `${pendingCount}টি অনুমোদনের অপেক্ষায়` : undefined} />
-            <Stat label="কো-অর্ডিনেটর মূল্যায়ন" value={evals.length} />
+            <Stat label={t('teacher.myClasses')} value={rows.length} />
+            <Stat label={t('teacher.activeStudents')} value={myStudents.length} />
+            <Stat label={t('teacher.activeDuties')} value={activeCount} sub={pendingCount ? t('teacher.pendingDuties', { count: pendingCount }) : undefined} />
+            <Stat label={t('teacher.evaluations')} value={evals.length} />
           </div>
           <div className={card}>
-            <h3 className={h}>আমার ক্লাস ও ছাত্রসংখ্যা</h3>
+            <h3 className={h}>{t('teacher.classCounts')}</h3>
             {rows.length === 0 ? (
-              <p className="text-sm text-school-muted text-center py-6">এখনো কোনো ক্লাস দেওয়া হয়নি (Principal → Coordinators / Staff থেকে দায়িত্ব দিলে এখানে দেখাবে)</p>
+              <p className="text-sm text-school-muted text-center py-6">{t('empty.noClass')}</p>
             ) : (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {rows.map((r) => (
@@ -215,9 +221,9 @@ function TeacherDashboardInner({ activeTab, onTabChange }: { activeTab?: string;
             )}
           </div>
           <div className={card}>
-            <h3 className={h}>আজকের কাজ</h3>
+            <h3 className={h}>{t('teacher.today')}</h3>
             {tasks.length === 0 ? (
-              <p className="text-sm text-school-muted text-center py-6">এখনো কোনো দায়িত্ব ট্যাগ নেই।</p>
+              <p className="text-sm text-school-muted text-center py-6">{t('teacher.noDuty')}</p>
             ) : (
               <div className="space-y-2">
                 {tasks.map((task) => (
@@ -235,7 +241,7 @@ function TeacherDashboardInner({ activeTab, onTabChange }: { activeTab?: string;
 
       {tab === 'students' && <ErrorBoundary><MyStudentsPanel rows={rows} /></ErrorBoundary>}
       {tab === 'attendance' && <ErrorBoundary><AttendancePanel rows={rows} teacherName={staff?.name ?? ''} /></ErrorBoundary>}
-      {tab === 'results' && <ErrorBoundary><ResultsPanel rows={resultRows.length ? resultRows : rows} teacherName={staff?.name ?? ''} /></ErrorBoundary>}
+      {tab === 'results' && <ErrorBoundary><ResultsPanel rows={resultRows.length ? resultRows : rows} teacherName={staff?.name ?? ''} duties={allDuties} /></ErrorBoundary>}
       {tab === 'notices' && <ErrorBoundary><NoticesPanel rows={noticeRows.length ? noticeRows : rows} teacherName={staff?.name ?? ''} /></ErrorBoundary>}
       {tab === 'curriculum' && <ErrorBoundary><CurriculumPanel rows={rows} teacherName={staff?.name ?? ''} /></ErrorBoundary>}
 

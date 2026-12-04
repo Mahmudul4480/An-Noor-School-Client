@@ -519,7 +519,16 @@ export async function recordInvoicePayment(params: {
     });
   }
 
-  return saveInvoice(updated);
+  const saved = await saveInvoice(updated);
+  if (saved.status === 'paid' && saved.lineItems.some((item) => item.key === 'reEnrollmentFee')) {
+    try {
+      const { settlePaidReEnrollment } = await import('./reEnrollment');
+      await settlePaidReEnrollment(saved.id);
+    } catch (error) {
+      console.error('[re-enrollment settle]', error);
+    }
+  }
+  return saved;
 }
 
 export async function markInvoicePaidAtSchool(params: {

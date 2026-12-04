@@ -94,7 +94,10 @@ service cloud.firestore {
             && resource.data.role == 'teacher'
             && request.resource.data.role == 'teacher'
             && resource.data.get('status', 'active') in ['active', 'disabled']
-            && request.resource.data.get('status', 'active') in ['active', 'disabled']);
+            && request.resource.data.get('status', 'active') in ['active', 'disabled'])
+        || (signedIn() && request.auth.uid == uid
+            && changed().hasOnly(['language'])
+            && request.resource.data.language in ['en', 'bn']);
       allow delete: if isPrincipal();
     }
     match /staffAccess/{id} {
@@ -378,22 +381,59 @@ service cloud.firestore {
       allow delete: if isPrincipal();
     }
 
-    function resultShape() {
+    function resultCore() {
       return request.resource.data.keys().hasOnly(['studentId', 'studentName', 'className', 'section', 'key', 'subject', 'term',
-          'score', 'maxScore', 'status', 'teacherEmail', 'teacherName', 'updatedAtIso', 'updatedAt'])
-        && request.resource.data.status in ['draft', 'submitted']
+          'score', 'maxScore', 'status', 'teacherEmail', 'teacherName', 'updatedAtIso', 'updatedAt',
+          'examId', 'passMarks', 'grade', 'gradePoint', 'published'])
+        && request.resource.data.status in ['draft', 'submitted', 'finalized']
         && request.resource.data.key == keyFor(request.resource.data)
-        && request.resource.data.teacherEmail == email()
-        && request.resource.data.score is number;
+        && request.resource.data.score is number
+        && request.resource.data.maxScore is number
+        && (!('published' in request.resource.data) || request.resource.data.published is bool);
     }
     match /classResults/{id} {
-      allow read: if isPrincipal() || isDirector() || isManager()
+      allow read: if isPrincipal() || isDirector() || isManager() || isAccounts()
         || (isTeacher() && resource.data.key in accessData().get('resultReadKeys', []));
-      allow create: if resultShape() && (isPrincipal() || (isTeacher() && request.resource.data.key in accessData().get('resultKeys', [])));
-      allow update: if resultShape() && (isPrincipal()
-        || (isTeacher() && request.resource.data.key in accessData().get('resultKeys', [])
+      allow create: if resultCore()
+        && request.resource.data.teacherEmail == email()
+        && request.resource.data.get('published', false) == false
+        && (isPrincipal() || (isTeacher() && request.resource.data.key in accessData().get('resultKeys', [])));
+      allow update: if resultCore() && (
+        isPrincipal()
+        || (isTeacher()
+            && request.resource.data.teacherEmail == email()
+            && request.resource.data.key in accessData().get('resultKeys', [])
             && resource.data.key == request.resource.data.key
-            && !changed().hasAny(['className', 'section', 'key', 'studentId', 'teacherEmail'])));
+            && resource.data.get('published', false) != true
+            && request.resource.data.get('published', false) != true
+            && !changed().hasAny(['className', 'section', 'key', 'studentId', 'teacherEmail']))
+      );
+      allow delete: if false;
+    }
+    match /exams/{id} {
+      allow read: if canReadOffice() || isTeacher();
+      allow create: if request.resource.data.status in ['draft', 'open']
+        && request.resource.data.name is string
+        && request.resource.data.subjects is list
+        && request.resource.data.key == keyFor(request.resource.data)
+        && (isOffice() || (isTeacher() && request.resource.data.key in accessData().get('resultKeys', [])));
+      allow update: if request.resource.data.key == resource.data.key
+        && request.resource.data.key == keyFor(request.resource.data)
+        && (
+          isPrincipal()
+          || ((isOffice() || (isTeacher() && request.resource.data.key in accessData().get('resultKeys', [])))
+              && resource.data.status != 'published'
+              && request.resource.data.status != 'published')
+        );
+      allow delete: if false;
+    }
+    match /resultCards/{id} {
+      allow read: if canReadOffice()
+        || (isTeacher() && resource.data.key in accessData().get('resultReadKeys', []))
+        || (isGuardian() && resource.data.studentId in guardianStudentIds());
+      allow create, update: if isPrincipal()
+        && request.resource.data.status == 'published'
+        && request.resource.data.studentId is string;
       allow delete: if false;
     }
     function noticeShape() {
@@ -459,7 +499,16 @@ service cloud.firestore {
     match /studentEnrollments/{id} {
       allow read: if canReadOffice();
       allow create: if isOffice() || isManager();
-      allow update: if isOffice() || isManager();
+      allow update: if isOffice() || isManager() || isPrincipal();
+      allow delete: if false;
+    }
+    match /transferCertificates/{id} {
+      allow read: if canReadOffice()
+        || (isGuardian() && resource.data.studentId in guardianStudentIds() && resource.data.status == 'issued');
+      allow create: if (isOffice() || isManager())
+        && request.resource.data.status == 'pending'
+        && request.resource.data.studentId is string;
+      allow update: if isPrincipal();
       allow delete: if false;
     }
 

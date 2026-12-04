@@ -1,8 +1,8 @@
 import React from 'react';
+import { Send } from 'lucide-react';
 import { ensureStatementAccounts, fetchAccounts } from '../../lib/ledger';
 import { FEE_DISCOUNT_ACCOUNT_ID } from '../../lib/feeRecognition';
-import { fetchAllFeeStructures, resolveClassFeeItems, tuitionFromItems } from '../../lib/admissions';
-import { fetchAdmissions } from '../../lib/admissions';
+import { fetchAllFeeStructures, resolveClassFeeItems, tuitionFromItems, fetchAdmissions } from '../../lib/admissions';
 import { DISCOUNT_REASONS, composeDiscountReason, discountReasonError } from '../../lib/discountReasons';
 import { fetchStudents } from '../../lib/students';
 import { fetchTuitionReductionRequests, requestTuitionReduction, reviewTuitionReduction, type TuitionReductionRequest } from '../../lib/tuitionReductions';
@@ -11,12 +11,19 @@ import { isOwnerLevel, readStoredRole } from '../../lib/roles';
 import { getCurrentActorLabel } from '../../lib/actor';
 import { showToast } from '../../lib/toast';
 import { userErrorMessage } from '../../lib/errorMessages';
+import { useT } from '../../i18n';
+import type { DictKey } from '../../i18n/en';
 import type { Admission, LedgerAccount, Student } from '../../types';
+import { bnFont, fieldBad, fieldInput, fieldLabel, goldButton, ghostButton, kicker, panelCard, panelTitle } from './panelChrome';
 
-const bn = { fontFamily: "'Anek Bangla', sans-serif" };
-const STATUS: Record<string, string> = { pending: 'অপেক্ষমাণ', approved: 'অনুমোদিত', rejected: 'বাতিল' };
+const STATUS_KEY: Record<string, DictKey> = {
+  pending: 'status.pending',
+  approved: 'status.approved',
+  rejected: 'status.rejected',
+};
 
 export function TuitionReductionPanel() {
+  const { t, n } = useT();
   const owner = isOwnerLevel(readStoredRole());
   const [requests, setRequests] = React.useState<TuitionReductionRequest[]>([]);
   const [admissions, setAdmissions] = React.useState<Admission[]>([]);
@@ -45,7 +52,7 @@ export function TuitionReductionPanel() {
     setAccountId((prev) => prev || FEE_DISCOUNT_ACCOUNT_ID);
   }, []);
 
-  React.useEffect(() => { load().catch((error) => showToast('error', 'টিউশন ফি কমানো', userErrorMessage(error))); }, [load]);
+  React.useEffect(() => { load().catch((error) => showToast('error', t('tuition.title'), userErrorMessage(error))); }, [load, t]);
 
   React.useEffect(() => {
     const student = students.find((item) => item.studentId === studentId);
@@ -60,14 +67,14 @@ export function TuitionReductionPanel() {
     const student = students.find((item) => item.studentId === studentId);
     const amount = Number(reduced);
     const reasonProblem = discountReasonError(reasonCode, reasonNote);
-    if (!student) { setBad('student'); showToast('error', 'শিক্ষার্থী বেছে নিন'); return; }
+    if (!student) { setBad('student'); showToast('error', t('tuition.pickStudent'), t('common.fixField')); return; }
     if (!Number.isFinite(amount) || amount < 0 || amount >= standard) {
       setBad('reduced');
-      showToast('error', 'কমানো টিউশন নিয়মিত ফির চেয়ে কম হতে হবে');
+      showToast('error', t('tuition.badAmount'), t('common.fixField'));
       return;
     }
     if (reasonProblem) { setBad('reason'); showToast('error', reasonProblem); return; }
-    if (!accountId) { setBad('account'); showToast('error', 'ছাড়ের খাত বেছে নিন'); return; }
+    if (!accountId) { setBad('account'); showToast('error', t('tuition.pickAccount'), t('common.fixField')); return; }
     setBad('');
     try {
       await requestTuitionReduction({
@@ -82,86 +89,94 @@ export function TuitionReductionPanel() {
         discountAccountId: accountId,
         requestedBy: getCurrentActorLabel('Accounts'),
       });
-      showToast('success', 'অনুরোধ প্রিন্সিপালের কাছে গেছে');
+      showToast('success', t('tuition.sent'));
       setReduced('');
       await load();
     } catch (error) {
-      showToast('error', 'টিউশন ফি কমানো', userErrorMessage(error));
+      showToast('error', t('tuition.title'), userErrorMessage(error));
     }
   };
 
   const review = async (request: TuitionReductionRequest, action: 'approved' | 'rejected') => {
     try {
       await reviewTuitionReduction({ request, action, reviewedBy: getCurrentActorLabel('Principal') });
-      showToast('success', action === 'approved' ? 'অনুমোদিত। বাকি মাসের বিল নতুন টাকায় তৈরি হয়েছে' : 'বাতিল করা হয়েছে');
+      showToast('success', action === 'approved' ? t('tuition.approvedBill') : t('tuition.rejected'));
       await load();
     } catch (error) {
-      showToast('error', 'অনুমোদন', userErrorMessage(error));
+      showToast('error', t('action.approve'), userErrorMessage(error));
     }
   };
 
   const discountAccounts = accounts.length ? accounts : [{ id: FEE_DISCOUNT_ACCOUNT_ID, name: 'ছাড়', type: 'nominal' as const, openingBalance: 0, createdAt: '' }];
+  const rows = [
+    ...requests.map((request) => ({
+      id: request.id,
+      title: request.studentName,
+      detail: `৳ ${n(request.standardAmount)} → ৳ ${n(request.reducedAmount)} · ${request.reason}`,
+      status: request.status,
+      request,
+    })),
+    ...admissions.map((admission) => ({
+      id: admission.id,
+      title: `${admission.studentName} (${t('tuition.admissionTag')})`,
+      detail: `৳ ${n(admission.tuitionReduction?.standardAmount || 0)} → ৳ ${n(admission.tuitionReduction?.reducedAmount || 0)} · ${admission.tuitionReduction?.reason || ''}`,
+      status: admission.status === 'approved' ? 'approved' : admission.status === 'rejected' ? 'rejected' : 'pending',
+      request: null as TuitionReductionRequest | null,
+    })),
+  ];
 
   return (
-    <div className="space-y-6" style={bn}>
+    <div className="space-y-6" style={bnFont}>
       <div>
-        <h3 className="text-lg font-black text-school-blue">টিউশন ফি কমানো</h3>
-        <p className="text-xs text-school-muted">ছাড় ও কমানো ফি প্রিন্সিপাল বা ম্যানেজিং পার্টনার অনুমোদন করেন। অনুমোদনের পর সেই শিক্ষাবর্ষের বাকি মাসের বিল কমানো টাকায় তৈরি হয়।</p>
+        <p className={kicker}>Running Student Tuition Reduction</p>
+        <h3 className={panelTitle}>{t('tuition.title')}</h3>
+        <p className="text-xs text-school-muted font-medium mt-1 max-w-3xl">{t('tuition.subtitle')}</p>
       </div>
-      <form onSubmit={submit} className="bg-white rounded-3xl border p-5 grid md:grid-cols-2 gap-3">
-        <label className="text-xs font-bold">শিক্ষার্থী
-          <select id="field-student" value={studentId} onChange={(event) => setStudentId(event.target.value)} className={`mt-1 w-full border rounded-xl px-3 py-2 ${bad === 'student' ? 'border-red-500 bg-red-50' : ''}`}>
-            <option value="">বেছে নিন</option>
+      <form onSubmit={submit} className={`${panelCard} grid md:grid-cols-2 gap-4`}>
+        <label className={fieldLabel}>{t('field.student')}
+          <select id="field-student" value={studentId} onChange={(event) => setStudentId(event.target.value)} className={`${fieldInput} ${bad === 'student' ? fieldBad : ''}`}>
+            <option value="">{t('action.choose')}</option>
             {students.map((student) => <option key={student.studentId} value={student.studentId}>{student.name} — {student.studentId}</option>)}
           </select>
         </label>
-        <label className="text-xs font-bold">নিয়মিত টিউশন ৳ {standard.toLocaleString('en-BD')}
-          <input id="field-reduced" value={reduced} onChange={(event) => setReduced(event.target.value)} placeholder="যেমন 4500" className={`mt-1 w-full border rounded-xl px-3 py-2 ${bad === 'reduced' ? 'border-red-500 bg-red-50' : ''}`} />
+        <label className={fieldLabel}>{t('field.standardTuition', { amount: n(standard) })}
+          <input id="field-reduced" value={reduced} onChange={(event) => setReduced(event.target.value)} placeholder={t('tuition.placeholder')} className={`${fieldInput} ${bad === 'reduced' ? fieldBad : ''}`} />
         </label>
-        <label className="text-xs font-bold">কারণ
-          <select id="field-reason" value={reasonCode} onChange={(event) => setReasonCode(event.target.value)} className={`mt-1 w-full border rounded-xl px-3 py-2 ${bad === 'reason' ? 'border-red-500 bg-red-50' : ''}`}>
-            <option value="">বেছে নিন</option>
+        <label className={fieldLabel}>{t('field.reason')}
+          <select id="field-reason" value={reasonCode} onChange={(event) => setReasonCode(event.target.value)} className={`${fieldInput} ${bad === 'reason' ? fieldBad : ''}`}>
+            <option value="">{t('action.choose')}</option>
             {DISCOUNT_REASONS.map((reason) => <option key={reason.value} value={reason.value}>{reason.label}</option>)}
           </select>
         </label>
-        <label className="text-xs font-bold">ছাড়ের খাত
-          <select id="field-account" value={accountId} onChange={(event) => setAccountId(event.target.value)} className={`mt-1 w-full border rounded-xl px-3 py-2 ${bad === 'account' ? 'border-red-500 bg-red-50' : ''}`}>
+        <label className={fieldLabel}>{t('field.account')}
+          <select id="field-account" value={accountId} onChange={(event) => setAccountId(event.target.value)} className={`${fieldInput} ${bad === 'account' ? fieldBad : ''}`}>
             {discountAccounts.map((account) => <option key={account.id} value={account.id}>{formatAccountLabel(account)}</option>)}
           </select>
         </label>
         {reasonCode === 'other' && (
-          <label className="text-xs font-bold md:col-span-2">অন্যান্য কারণ
-            <input value={reasonNote} onChange={(event) => setReasonNote(event.target.value)} className="mt-1 w-full border rounded-xl px-3 py-2" />
+          <label className={`${fieldLabel} md:col-span-2`}>{t('field.otherReason')}
+            <input value={reasonNote} onChange={(event) => setReasonNote(event.target.value)} className={fieldInput} />
           </label>
         )}
-        <button type="submit" className="md:col-span-2 py-3 rounded-xl bg-school-blue text-white font-black">অনুরোধ পাঠান</button>
+        <div className="md:col-span-2 flex justify-end">
+          <button type="submit" className={goldButton}><Send size={14} /> {t('action.submitForApproval')}</button>
+        </div>
       </form>
-      <section className="bg-white rounded-3xl border p-5 space-y-3">
-        <h4 className="font-black text-school-blue">অনুরোধ ও ভর্তির সময় কমানো ফি</h4>
-        {[...requests.map((request) => ({
-          id: request.id,
-          title: request.studentName,
-          detail: `৳ ${request.standardAmount.toLocaleString('en-BD')} → ৳ ${request.reducedAmount.toLocaleString('en-BD')} · ${request.reason}`,
-          status: request.status,
-          request,
-        })), ...admissions.map((admission) => ({
-          id: admission.id,
-          title: `${admission.studentName} (ভর্তি)`,
-          detail: `৳ ${admission.tuitionReduction?.standardAmount.toLocaleString('en-BD')} → ৳ ${admission.tuitionReduction?.reducedAmount.toLocaleString('en-BD')} · ${admission.tuitionReduction?.reason}`,
-          status: admission.status === 'approved' ? 'approved' : admission.status === 'rejected' ? 'rejected' : 'pending',
-          request: null as TuitionReductionRequest | null,
-        }))].map((row) => (
-          <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 border rounded-2xl p-3">
+      <section className={`${panelCard} space-y-3`}>
+        <h4 className={kicker}>{t('tuition.listTitle')}</h4>
+        {rows.length === 0 && <p className="text-sm text-school-muted text-center py-8">{t('empty.none')}</p>}
+        {rows.map((row) => (
+          <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 border border-school-border rounded-2xl p-4">
             <div>
-              <p className="font-bold">{row.title}</p>
-              <p className="text-xs text-school-muted">{row.detail}</p>
+              <p className="font-black text-school-blue text-sm">{row.title}</p>
+              <p className="text-xs text-school-muted mt-1">{row.detail}</p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black">{STATUS[row.status] ?? row.status}</span>
+              <span className="text-[10px] font-black uppercase tracking-widest text-school-blue">{t(STATUS_KEY[row.status] ?? 'status.pending')}</span>
               {owner && row.request?.status === 'pending' && (
                 <>
-                  <button type="button" onClick={() => review(row.request!, 'approved')} className="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black">অনুমোদন</button>
-                  <button type="button" onClick={() => review(row.request!, 'rejected')} className="px-3 py-2 rounded-xl bg-red-50 text-red-700 text-xs font-black">বাতিল</button>
+                  <button type="button" onClick={() => review(row.request!, 'approved')} className={goldButton}>{t('action.approve')}</button>
+                  <button type="button" onClick={() => review(row.request!, 'rejected')} className={`${ghostButton} text-red-700`}>{t('action.reject')}</button>
                 </>
               )}
             </div>

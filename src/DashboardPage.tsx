@@ -43,8 +43,11 @@ import { ActivityLogPanel } from './components/ActivityLogPanel';
 import { ReadOnlyShield } from './components/common/ReadOnlyShield';
 import { isDirectorRole, isOwnerLevel } from './lib/roles';
 import { claimDirectorSession } from './lib/sessions';
+import { useT } from './i18n';
+import { LanguageToggle } from './components/common/LanguageToggle';
 
 const DashboardPage = () => {
+  const { t } = useT();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = React.useState('overview');
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
@@ -90,79 +93,79 @@ const DashboardPage = () => {
   const portalConfigs: Record<string, any> = {
     guardian: {
       name: "Omar's Guardian",
-      portalName: "Guardian Portal",
+      portalName: t('portal.guardian'),
       color: "bg-school-blue",
       accent: "text-school-gold",
       icon: <GraduationCap size={40} />,
       menu: [
-        { icon: <LayoutDashboard size={20} />, label: "Overview", id: "overview" },
-        { icon: <User size={20} />, label: "Profile", id: "profile" },
-        { icon: <CreditCard size={20} />, label: "Fees", id: "fees" },
-        { icon: <BarChart3 size={20} />, label: "Reports", id: "reports" },
+        { icon: <LayoutDashboard size={20} />, label: t('menu.overview'), id: "overview" },
+        { icon: <User size={20} />, label: t('menu.profile'), id: "profile" },
+        { icon: <CreditCard size={20} />, label: t('menu.fees'), id: "fees" },
+        { icon: <BarChart3 size={20} />, label: t('menu.reports'), id: "reports" },
       ]
     },
     teacher: {
       name: "Ustaz Ahmedullah",
-      portalName: "Teacher Portal",
+      portalName: t('portal.teacher'),
       color: "bg-emerald-600",
       accent: "text-emerald-400",
       icon: <BookOpen size={40} />,
       menu: [
-        { icon: <LayoutDashboard size={20} />, label: "সারসংক্ষেপ", id: "overview" },
-        { icon: <Users size={20} />, label: "আমার ছাত্র", id: "students" },
-        { icon: <BookOpen size={20} />, label: "সিলেবাস / কারিকুলাম", id: "curriculum" },
-        { icon: <Calendar size={20} />, label: "উপস্থিতি", id: "attendance" },
+        { icon: <LayoutDashboard size={20} />, label: t('menu.summary'), id: "overview" },
+        { icon: <Users size={20} />, label: t('menu.myStudents'), id: "students" },
+        { icon: <BookOpen size={20} />, label: t('menu.curriculum'), id: "curriculum" },
+        { icon: <Calendar size={20} />, label: t('menu.attendance'), id: "attendance" },
       ]
     },
     accounts: {
       name: "Finance Manager",
-      portalName: "Accounts Portal",
+      portalName: t('portal.accounts'),
       color: "bg-purple-600",
       accent: "text-purple-400",
       icon: <Calculator size={40} />,
       menu: [
-        { icon: <LayoutDashboard size={20} />, label: "Overview", id: "overview" },
-        { icon: <Calculator size={20} />, label: "Collections", id: "collections" },
-        { icon: <CreditCard size={20} />, label: "Expenses", id: "expenses" },
-        { icon: <BarChart3 size={20} />, label: "Financials", id: "financials" },
+        { icon: <LayoutDashboard size={20} />, label: t('menu.overview'), id: "overview" },
+        { icon: <Calculator size={20} />, label: t('menu.collections'), id: "collections" },
+        { icon: <CreditCard size={20} />, label: t('nav.expenses'), id: "expenses" },
+        { icon: <BarChart3 size={20} />, label: t('menu.financials'), id: "financials" },
       ]
     },
     manager: {
       name: 'Manager',
-      portalName: 'Manager Portal',
+      portalName: t('portal.manager'),
       color: 'bg-indigo-700',
       accent: 'text-indigo-200',
       icon: <Shield size={40} />,
       menu: [
-        { icon: <Shield size={20} />, label: 'অনুমোদন', id: 'overview' },
+        { icon: <Shield size={20} />, label: t('menu.approvals'), id: 'overview' },
       ]
     },
     director: {
       name: 'Director',
-      portalName: 'Director View',
+      portalName: t('portal.director'),
       color: 'bg-slate-800',
       accent: 'text-school-gold',
       icon: <Shield size={40} />,
       menu: [
-        { icon: <LayoutGrid size={20} />, label: 'পোর্টাল', id: 'overview' },
+        { icon: <LayoutGrid size={20} />, label: t('menu.portals'), id: 'overview' },
       ]
     },
     principal: {
       name: "Principal Office",
-      portalName: "Executive Portal",
+      portalName: t('portal.principal'),
       color: "bg-school-gold",
       accent: "text-school-blue",
       icon: <Shield size={40} />,
       menu: [
-        { icon: <Shield size={20} />, label: "Overview", id: "overview" },
-        { icon: <TrendingUp size={20} />, label: "Analytics", id: "analytics" },
-        { icon: <Users size={20} />, label: "Staff", id: "staff" },
-        { icon: <Settings size={20} />, label: "School Ops", id: "ops" },
+        { icon: <Shield size={20} />, label: t('menu.overview'), id: "overview" },
+        { icon: <TrendingUp size={20} />, label: t('menu.analytics'), id: "analytics" },
+        { icon: <Users size={20} />, label: t('menu.staff'), id: "staff" },
+        { icon: <Settings size={20} />, label: t('menu.ops'), id: "ops" },
       ]
     },
     super_admin: {
       name: "Master Admin (chotan4480)",
-      portalName: "Super Admin Control",
+      portalName: t('portal.super'),
       color: "bg-slate-900",
       accent: "text-school-gold",
       icon: <Sparkles size={40} />,
@@ -193,8 +196,8 @@ const DashboardPage = () => {
         <div className="inline-flex items-center gap-3 px-4 py-2 bg-slate-900 text-school-gold rounded-full text-[10px] font-black uppercase tracking-widest mb-6 border border-school-gold/20">
           <Sparkles size={14} /> Master Power Mode Active
         </div>
-        <h2 className="text-4xl font-black text-school-blue uppercase tracking-tight mb-2">Welcome, Super Admin</h2>
-        <p className="text-school-muted font-medium uppercase tracking-widest text-xs">Select a department portal to inspect data</p>
+        <h2 className="text-4xl font-black text-school-blue uppercase tracking-tight mb-2">{t('shell.welcomeAdmin')}</h2>
+        <p className="text-school-muted font-medium uppercase tracking-widest text-xs">{t('shell.pickPortal')}</p>
       </motion.div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 w-full max-w-6xl">
@@ -253,13 +256,13 @@ const DashboardPage = () => {
           <div className="w-20 h-20 bg-slate-100 rounded-[2rem] flex items-center justify-center text-slate-300 mb-6">
              <Settings size={40} />
           </div>
-          <h3 className="text-2xl font-black text-school-blue uppercase tracking-tight">Under Construction</h3>
-          <p className="text-school-muted max-w-sm mt-2 font-medium">We're building the <span className="text-school-blue font-bold">{activeTab}</span> module for the {activeConfig?.portalName}. Stay tuned!</p>
+          <h3 className="text-2xl font-black text-school-blue uppercase tracking-tight">{t('shell.underConstruction')}</h3>
+          <p className="text-school-muted max-w-sm mt-2 font-medium">{t('shell.building', { tab: activeTab, portal: activeConfig?.portalName ?? '' })}</p>
           <button 
             onClick={() => setActiveTab('overview')}
             className="mt-8 px-8 py-3 bg-school-gold text-school-blue rounded-2xl font-black uppercase tracking-widest text-xs hover:bg-school-blue hover:text-white transition-all shadow-lg shadow-black/10"
           >
-            Back to Overview
+            {t('action.back')}
           </button>
         </div>
       );
@@ -337,7 +340,7 @@ const DashboardPage = () => {
           
           {(role === 'super_admin' || isDirectorRole(role)) && sidebarOpen && (
             <div className="mt-8 pt-8 border-t border-school-border px-2">
-               <p className="text-[9px] font-black text-school-muted uppercase tracking-widest mb-4">Master Controls</p>
+               <p className="text-[9px] font-black text-school-muted uppercase tracking-widest mb-4">{t('shell.masterControls')}</p>
                <button 
                  data-readonly-allow
                  onClick={() => {
@@ -348,7 +351,7 @@ const DashboardPage = () => {
                  className="w-full flex items-center gap-4 px-4 py-3 bg-slate-900 text-school-gold rounded-xl font-black text-xs uppercase tracking-widest shadow-lg shadow-black/20 hover:scale-105 transition-all"
                >
                  <LayoutGrid size={18} />
-                 <span>Switch View</span>
+                 <span>{t('action.switchView')}</span>
                </button>
             </div>
           )}
@@ -369,7 +372,7 @@ const DashboardPage = () => {
               <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-school-blue/10 text-school-blue">
                 <Mail size={20} />
               </div>
-              {sidebarOpen && <span className="font-bold text-xs text-school-blue">ওয়েবমেইল</span>}
+              {sidebarOpen && <span className="font-bold text-xs text-school-blue">{t('action.webmail')}</span>}
             </a>
           )}
           <button
@@ -395,7 +398,7 @@ const DashboardPage = () => {
               <span className={cn(
                 "font-bold text-xs uppercase tracking-widest",
                 activeTab === 'settings' ? "text-white" : "text-school-muted"
-              )}>Settings</span>
+              )}>{t('action.settings')}</span>
             )}
           </button>
           <button
@@ -410,7 +413,7 @@ const DashboardPage = () => {
             )}
           >
             <LogOut size={20} />
-            {sidebarOpen && <span className="font-bold text-sm uppercase">Logout</span>}
+            {sidebarOpen && <span className="font-bold text-sm uppercase">{t('action.logout')}</span>}
           </button>
         </div>
       </motion.aside>
@@ -421,23 +424,24 @@ const DashboardPage = () => {
           <div className="flex items-center gap-4">
             <h2 className="text-xl font-black uppercase text-school-blue tracking-tight">
               {activeTab === 'settings'
-                ? 'Settings'
+                ? t('action.settings')
                 : currentView === 'accounts'
                 ? ({
-                    overview: 'Accounts Dashboard',
-                    collections: 'Collections',
-                    expenses: 'Expenses',
-                    financials: 'Financials',
-                  }[activeTab] ?? 'Accounts Dashboard')
+                    overview: t('shell.accountsDashboard'),
+                    collections: t('menu.collections'),
+                    expenses: t('nav.expenses'),
+                    financials: t('menu.financials'),
+                  }[activeTab] ?? t('shell.accountsDashboard'))
                 : currentView === 'teacher' && activeTab !== 'overview'
-                  ? (({ students: 'আমার ছাত্র', curriculum: 'সিলেবাস / কারিকুলাম', attendance: 'উপস্থিতি', duties: 'আমার দায়িত্ব', feedback: 'কো-অর্ডিনেটর মূল্যায়ন', coordinator: 'কোঅর্ডিনেটর', results: 'ফলাফল', notices: 'নোটিশ' } as Record<string, string>)[activeTab] ?? activeTab)
+                  ? (({ students: t('menu.myStudents'), curriculum: t('menu.curriculum'), attendance: t('menu.attendance'), duties: t('menu.duties'), feedback: t('menu.feedback'), coordinator: t('menu.coordinator'), results: t('menu.results'), notices: t('menu.notices') } as Record<string, string>)[activeTab] ?? activeTab)
                 : activeTab === 'overview'
-                  ? `${currentView || 'Admin'} Dashboard`
+                  ? t('portal.dashboard', { name: currentView || 'Admin' })
                   : activeTab}
             </h2>
           </div>
           
           <div className="flex items-center gap-6">
+            <LanguageToggle />
             <div className={cn(
               "hidden md:flex text-white font-black px-5 py-2 rounded-xl text-[10px] uppercase tracking-widest shadow-lg shadow-blue-900/10 border border-white/10",
               activeConfig?.color

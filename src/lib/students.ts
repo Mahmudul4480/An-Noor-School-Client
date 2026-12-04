@@ -214,7 +214,7 @@ export async function updateStudent(input: UpdateStudentInput): Promise<Student>
     ...existing,
     name: input.name.trim(),
     class: input.class,
-    section: input.section !== undefined ? (input.section.trim() || undefined) : existing.section,
+    section: input.section !== undefined ? input.section.trim() : existing.section,
     shift: input.shift !== undefined ? input.shift : existing.shift,
     roll: input.roll?.trim() || undefined,
     guardianName: input.guardianName?.trim() || undefined,
