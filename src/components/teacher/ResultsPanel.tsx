@@ -1,18 +1,46 @@
 import React from 'react';
-import { Send } from 'lucide-react';
+import { BookOpen, Send } from 'lucide-react';
 import { fetchExams, fetchMarksForExam, finalizeExam, saveExamMarks, type SchoolExam } from '../../lib/exams';
 import { subjectsTeacherMayEnter } from '../../lib/examAccess';
+import { examsForResultDuties, resultEntryBlock, type ResultEntryBlock } from '../../lib/teacherTasks';
 import { showToast } from '../../lib/toast';
 import { userErrorMessage } from '../../lib/errorMessages';
 import { getCurrentActorLabel } from '../../lib/actor';
 import { useT } from '../../i18n';
+import type { DictKey } from '../../i18n/en';
 import type { DutyAssignment } from '../../types';
 import { focusFieldEl, sortByRoll, type TeacherClassRow } from './types';
 import { fieldBad, fieldInput, goldButton, ghostButton, kicker, panelCard, panelTitle } from '../accounts/panelChrome';
 
+const GUIDANCE_COPY: Record<Exclude<ResultEntryBlock, 'ready'> | 'no_exam', DictKey> = {
+  no_duty: 'results.needDuty',
+  pending: 'results.dutyPending',
+  missing_class: 'results.needClass',
+  no_exam: 'results.needExam',
+};
+
+function ResultsGuidance({ reason }: { reason: keyof typeof GUIDANCE_COPY }) {
+  const { t } = useT();
+  return (
+    <div className={panelCard}>
+      <p className={kicker}>{t('results.enterMarks')}</p>
+      <h3 className={`${panelTitle} mt-1 flex items-center gap-2`}>
+        <BookOpen size={16} className="text-school-gold" />
+        {t('menu.results')}
+      </h3>
+      <div className="mt-5 rounded-2xl border border-amber-200 border-l-4 border-l-school-gold bg-amber-50 p-5">
+        <p className="text-[10px] font-black uppercase tracking-widest text-school-gold">{t('results.guidance')}</p>
+        <p className="mt-2 text-sm font-bold leading-relaxed text-school-blue">{t(GUIDANCE_COPY[reason])}</p>
+      </div>
+    </div>
+  );
+}
+
 export function ResultsPanel({ rows, teacherName, duties }: { rows: TeacherClassRow[]; teacherName: string; duties: DutyAssignment[] }) {
   const { t, n } = useT();
+  const block = resultEntryBlock(duties);
   const [exams, setExams] = React.useState<SchoolExam[]>([]);
+  const [examLoad, setExamLoad] = React.useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [examId, setExamId] = React.useState('');
   const [subject, setSubject] = React.useState('');
   const [bad, setBad] = React.useState('');
@@ -29,15 +57,24 @@ export function ResultsPanel({ rows, teacherName, duties }: { rows: TeacherClass
   }) : { subjects: [], canFinalize: false, canEnter: false };
 
   React.useEffect(() => {
+    if (block !== 'ready') return;
+    let alive = true;
+    setExamLoad('loading');
     fetchExams()
       .then((list) => {
-        const keys = new Set(rows.map((item) => item.key));
-        const mine = list.filter((item) => keys.has(item.key) || rows.some((rowItem) => rowItem.className === item.className));
+        if (!alive) return;
+        const mine = examsForResultDuties(duties, list);
         setExams(mine);
         setExamId((prev) => prev || mine[0]?.id || '');
+        setExamLoad('ready');
       })
-      .catch((error) => showToast('error', t('results.title'), userErrorMessage(error)));
-  }, [rows, t]);
+      .catch((error) => {
+        if (!alive) return;
+        setExamLoad('error');
+        showToast('error', t('results.title'), userErrorMessage(error));
+      });
+    return () => { alive = false; };
+  }, [block, duties, t]);
 
   const subjectKey = access.subjects.join('|');
   React.useEffect(() => {
@@ -92,7 +129,7 @@ export function ResultsPanel({ rows, teacherName, duties }: { rows: TeacherClass
     try {
       await finalizeExam(exam, getCurrentActorLabel(teacherName || 'Teacher'), students.map((student) => ({ studentId: student.studentId, name: student.name || '' })));
       showToast('success', t('results.finalized'));
-      setExams(await fetchExams());
+      setExams(examsForResultDuties(duties, await fetchExams()));
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
       showToast('error', t('results.title'), code === 'exam-incomplete' ? t('results.incomplete') : userErrorMessage(error));
@@ -100,6 +137,18 @@ export function ResultsPanel({ rows, teacherName, duties }: { rows: TeacherClass
       setBusy(false);
     }
   };
+
+  if (block !== 'ready') return <ResultsGuidance reason={block} />;
+  if (examLoad !== 'ready' && examLoad !== 'error') {
+    return (
+      <div className={panelCard}>
+        <p className={kicker}>{t('results.enterMarks')}</p>
+        <h3 className={panelTitle}>{t('menu.results')}</h3>
+        <p className="text-sm text-school-muted text-center py-6">{t('empty.loading')}</p>
+      </div>
+    );
+  }
+  if (examLoad === 'ready' && exams.length === 0) return <ResultsGuidance reason="no_exam" />;
 
   return (
     <div className={panelCard}>

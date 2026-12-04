@@ -84,8 +84,29 @@ export function tasksForDuties(duties: DutyAssignment[]): TeacherTask[] {
   return tasks;
 }
 
+/** Why a teacher cannot enter marks yet. `ready` means a result duty is active and has a class. */
+export type ResultEntryBlock = 'ready' | 'no_duty' | 'pending' | 'missing_class';
+
+export function resultEntryBlock(duties: DutyAssignment[]): ResultEntryBlock {
+  const related = duties.filter((duty) => RESULT_KINDS.has(duty.kind));
+  if (related.some((duty) => duty.status === 'active' && Boolean(duty.className?.trim()))) return 'ready';
+  if (related.some((duty) => duty.status === 'active')) return 'missing_class';
+  if (related.some((duty) => duty.status === 'pending')) return 'pending';
+  return 'no_duty';
+}
+
+/** Exams a teacher may open: same class as an active class teacher, subject teacher, or exam committee duty. */
+export function examsForResultDuties<T extends { className: string }>(duties: DutyAssignment[], exams: T[]): T[] {
+  const classes = new Set(
+    duties
+      .filter((duty) => duty.status === 'active' && RESULT_KINDS.has(duty.kind) && duty.className?.trim())
+      .map((duty) => duty.className!.trim()),
+  );
+  return exams.filter((exam) => classes.has(exam.className.trim()));
+}
+
 export function tabsForDuties(duties: DutyAssignment[]): string[] {
-  const tabs = new Set<string>(['overview', 'duties', 'feedback']);
+  const tabs = new Set<string>(['overview', 'duties', 'feedback', 'results']);
   for (const task of tasksForDuties(duties)) tabs.add(task.tab);
   if (duties.some((duty) => duty.status === 'active' && duty.className && (duty.kind === 'class_teacher' || duty.kind === 'subject_teacher'))) {
     tabs.add('curriculum');
