@@ -62,6 +62,8 @@ Optional environment variables on that project:
 
 If those are unset, the app uses the same two hostnames. `localhost` and `*.vercel.app` keep every route so previews still work.
 
+`admin.annoorinternationalschool.com` and `www.admin` stay on the staff login (`/` and `/login`): staff email, and teacher mobile. The apex and `www` stay the guardian portal. A public page such as `/about` opened on the admin host goes to the main site. The host match ignores letter case, a port, a trailing dot, and `https://` if it is pasted into the env value.
+
 ## 3. Hostinger DNS
 
 Add the records Vercel shows for this project. The usual set is:
