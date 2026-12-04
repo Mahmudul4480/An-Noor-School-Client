@@ -2,6 +2,7 @@ import React from 'react';
 import { ApprovalsPanel } from './accounts/ApprovalsPanel';
 import { CLASS_OPTIONS, sectionsForClass } from '../lib/schoolConstants';
 import { createTeacherAccount } from '../lib/staffAccess';
+import { TeacherAccessPanel } from './TeacherAccessPanel';
 import { getCurrentActorLabel } from '../lib/actor';
 import { showToast } from '../lib/toast';
 import { userErrorMessage } from '../lib/errorMessages';
@@ -19,7 +20,10 @@ export function ManagerDashboard() {
       {tab === 'approvals' ? (
         <ApprovalsPanel viewerDepartment="manager" actorName={getCurrentActorLabel('Manager')} />
       ) : (
-        <TeacherCreateForm />
+        <div className="space-y-6">
+          <TeacherCreateForm />
+          <TeacherAccessPanel />
+        </div>
       )}
     </div>
   );

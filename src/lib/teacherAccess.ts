@@ -9,6 +9,7 @@
 import { collection, doc, getDocs, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import { isDemoLoginEnabled, waitForAuthUser } from './auth';
+import { teacherScopes } from './teacherTasks';
 import type { StaffMember, Student } from '../types';
 
 export const ROSTER_COLLECTION = 'studentRoster';
@@ -35,14 +36,7 @@ export function rosterFromStudent(s: Student): RosterEntry {
 }
 
 export function teacherAccessKeys(person: StaffMember): string[] {
-  const keys = new Set<string>();
-  person.duties
-    .filter((d) => d.status === 'active' && d.className)
-    .forEach((d) => {
-      const section = (d.section ?? '').trim();
-      keys.add(section ? `S:${d.className}|${section}` : `C:${d.className}`);
-    });
-  return [...keys].sort();
+  return teacherScopes(person.duties).keys;
 }
 
 /** Best-effort mirror of one student into the roster (office roles). */
@@ -68,10 +62,15 @@ export async function syncTeacherAccessFor(person: StaffMember): Promise<void> {
   const email = person.email?.trim().toLowerCase();
   if (!email) return;
   await waitForAuthUser();
+  const scopes = teacherScopes(person.duties);
   await setDoc(doc(db, TEACHER_ACCESS_COLLECTION, email), {
     staffId: person.id,
     name: person.name,
-    keys: teacherAccessKeys(person),
+    keys: scopes.keys,
+    resultKeys: scopes.resultKeys,
+    noticeKeys: scopes.noticeKeys,
+    coordinatorKeys: scopes.coordinatorKeys,
+    resultReadKeys: scopes.resultReadKeys,
     updatedAt: serverTimestamp(),
   });
 }

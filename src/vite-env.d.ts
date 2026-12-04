@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   readonly VITE_ENABLE_DEMO_LOGIN?: string;
   readonly VITE_PUBLIC_HOST?: string;
   readonly VITE_ADMIN_HOST?: string;
+  readonly VITE_WEBMAIL_URL?: string;
+  readonly NEXT_PUBLIC_WEBMAIL_URL?: string;
 }
 
 interface ImportMeta {

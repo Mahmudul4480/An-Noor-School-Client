@@ -38,7 +38,7 @@ function normalizeGrant(raw: Partial<StaffAccessGrant>, fallbackId?: string): St
     email,
     name: raw.name?.trim() || email,
     role: (raw.role as StaffAccessRole) || 'accounts',
-    status: raw.status === 'revoked' || raw.status === 'pending' || raw.status === 'rejected' ? raw.status : 'active',
+    status: raw.status === 'revoked' || raw.status === 'pending' || raw.status === 'rejected' || raw.status === 'disabled' ? raw.status : 'active',
     mobile: raw.mobile,
     className: raw.className,
     section: raw.section,
@@ -255,32 +255,17 @@ export async function reviewTeacherAccount(email: string, action: 'approved' | '
       approvedBy: action === 'approved' ? stamp : undefined,
     }), { merge: true });
   }
-  if (action === 'approved' && !isDemoLoginEnabled) {
-    const { syncTeacherAccessFor } = await import('./teacherAccess');
-    await syncTeacherAccessFor({
-      id: grant.uid || grant.email,
-      employeeId: grant.mobile || grant.email,
-      track: 'teacher',
-      category: 'Teacher',
-      designation: 'Teacher',
-      name: grant.name,
+  if (action === 'approved') {
+    const { ensureTeacherStaff } = await import('./staff');
+    await ensureTeacherStaff({
       email: grant.email,
-      phone: grant.mobile || '',
-      joiningDate: grant.grantedAt,
-      documents: [],
-      duties: [{
-        id: 'class',
-        kind: 'class_teacher',
-        title: 'Class teacher',
-        className: grant.className,
-        section: grant.section,
-        status: 'active',
-        requestedBy: grant.grantedBy,
-        requestedAt: grant.grantedAt,
-      }],
-      status: 'active',
-      createdBy: grant.grantedBy,
-      createdAt: grant.grantedAt,
+      name: grant.name,
+      mobile: grant.mobile,
+      className: grant.className,
+      section: grant.section,
+      uid: grant.uid,
+      grantedBy: getCurrentActorLabel('Principal Office'),
+      grantedAt: new Date().toISOString(),
     });
   }
   await writeActivity({
@@ -289,4 +274,36 @@ export async function reviewTeacherAccount(email: string, action: 'approved' | '
     entityId: grant.email,
     summary: grant.name,
   });
+}
+
+export async function setTeacherEnabled(email: string, enabled: boolean): Promise<StaffAccessGrant> {
+  const grant = await fetchStaffAccessByEmail(email);
+  if (!grant || grant.role !== 'teacher') throw new Error('শিক্ষক অ্যাকাউন্ট পাওয়া যায়নি।');
+  if (grant.status === 'pending' || grant.status === 'rejected') {
+    throw new Error('অনুমোদনের আগে অ্যাক্সেস বন্ধ বা চালু করা যায় না।');
+  }
+  const status = enabled ? 'active' : 'disabled';
+  const updated: StaffAccessGrant = {
+    ...grant,
+    status,
+    revokedBy: enabled ? undefined : getCurrentActorLabel('Principal Office'),
+    revokedAt: enabled ? undefined : new Date().toISOString(),
+  };
+  await persistGrant(updated);
+  if (!isDemoLoginEnabled && grant.uid) {
+    await setDoc(doc(db, 'users', grant.uid), omitUndefined({
+      role: 'teacher',
+      status,
+      email: grant.email,
+      name: grant.name,
+      updatedBy: makeActorStamp(),
+    }), { merge: true });
+  }
+  await writeActivity({
+    action: enabled ? 'enable' : 'disable',
+    entity: 'teacher',
+    entityId: grant.email,
+    summary: grant.name,
+  });
+  return updated;
 }

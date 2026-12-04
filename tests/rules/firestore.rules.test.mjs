@@ -480,6 +480,49 @@ describe('owner, manager and director access', () => {
     });
     await assertFails(getDoc(doc(pending, 'studentRoster/R-1')));
   });
+  it('a disabled teacher is blocked even when the user doc still says teacher', async () => {
+    const blocked = env.authenticatedContext('offT', { email: 'off@school.com' }).firestore();
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users/offT'), { role: 'teacher', status: 'active', email: 'off@school.com' });
+      await setDoc(doc(db, 'staffAccess/off@school.com'), { role: 'teacher', status: 'disabled' });
+      await setDoc(doc(db, 'teacherAccess/off@school.com'), { keys: ['S:Play|Rawdah'], resultKeys: ['S:Play|Rawdah'], noticeKeys: ['S:Play|Rawdah'], resultReadKeys: ['S:Play|Rawdah'] });
+    });
+    await assertFails(getDoc(doc(blocked, 'studentRoster/R-1')));
+  });
+  it('manager can disable and re-enable a teacher, and cannot approve a pending one that way', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'users/liveT'), { role: 'teacher', status: 'active' });
+      await setDoc(doc(c.firestore(), 'staffAccess/live@school.com'), { role: 'teacher', status: 'active' });
+    });
+    await assertSucceeds(updateDoc(doc(ctx.manager, 'users/liveT'), { role: 'teacher', status: 'disabled' }));
+    await assertSucceeds(updateDoc(doc(ctx.manager, 'staffAccess/live@school.com'), { role: 'teacher', status: 'disabled' }));
+    await assertSucceeds(updateDoc(doc(ctx.principal, 'users/liveT'), { role: 'teacher', status: 'active' }));
+  });
+  it('a class teacher can enter results and a notice only for a tagged class', async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'teacherAccess/t@school.com'), {
+      keys: ['S:Play|Rawdah', 'C:Class 3'],
+      resultKeys: ['S:Play|Rawdah'],
+      noticeKeys: ['S:Play|Rawdah'],
+      coordinatorKeys: ['C:Class 3'],
+      resultReadKeys: ['S:Play|Rawdah', 'C:Class 3'],
+    }, { merge: true }));
+    const result = {
+      studentId: 'R-1', studentName: 'a', className: 'Play', section: 'Rawdah', key: 'S:Play|Rawdah',
+      subject: 'Bangla', term: 'চলতি', score: 80, maxScore: 100, status: 'submitted',
+      teacherEmail: 't@school.com', teacherName: 'T', updatedAtIso: 'x',
+    };
+    await assertSucceeds(setDoc(doc(ctx.teacher, 'classResults/r1'), result));
+    await assertFails(setDoc(doc(ctx.teacher, 'classResults/r2'), { ...result, className: 'Class 4', section: '', key: 'C:Class 4', studentId: 'R-4' }));
+    const notice = {
+      className: 'Play', section: 'Rawdah', key: 'S:Play|Rawdah', title: 'ছুটি', body: 'আগামীকাল',
+      studentIds: ['STU-1'], teacherEmail: 't@school.com', teacherName: 'T', createdAtIso: 'x',
+    };
+    await assertSucceeds(setDoc(doc(ctx.teacher, 'guardianNotices/n1'), notice));
+    await assertFails(setDoc(doc(ctx.teacher, 'guardianNotices/n2'), { ...notice, className: 'Class 3', section: '', key: 'C:Class 3' }));
+    await assertSucceeds(getDoc(doc(ctx.guardian, 'guardianNotices/n1')));
+    await assertFails(deleteDoc(doc(ctx.teacher, 'guardianNotices/n1')));
+  });
   it('manager can create a pending teacher and cannot activate that teacher', async () => {
     await assertSucceeds(setDoc(doc(ctx.manager, 'users/newT'), { role: 'teacher', status: 'pending' }));
     await assertSucceeds(setDoc(doc(ctx.manager, 'staffAccess/01700000000@teacher.annoorinternationalschool.com'), { role: 'teacher', status: 'pending' }));

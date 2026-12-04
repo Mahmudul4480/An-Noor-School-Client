@@ -54,5 +54,6 @@ export function canMutate(role?: string | null): boolean {
 export const DIRECTOR_SESSION_LIMIT = 4;
 export const DIRECTOR_SESSION_STALE_MS = 10 * 60 * 1000;
 export const DIRECTOR_LOGIN_LIMIT_MESSAGE = 'একসাথে সর্বোচ্চ ৪ জন লগইন করতে পারবেন';
+export const TEACHER_DISABLED_MESSAGE = 'আপনার অ্যাক্সেস বন্ধ করা হয়েছে';
 export const TEACHER_PENDING_MESSAGE = 'আপনার অ্যাকাউন্ট অনুমোদনের অপেক্ষায়। প্রিন্সিপাল অনুমোদন না করা পর্যন্ত লগইন করা যাবে না।';
 export const TEACHER_REJECTED_MESSAGE = 'আপনার শিক্ষক অ্যাকাউন্ট বাতিল করা হয়েছে। প্রিন্সিপাল অফিসে যোগাযোগ করুন।';

@@ -19,12 +19,15 @@ import {
   LayoutGrid,
   GraduationCap,
   Sparkles,
-  ArrowRight
+  ArrowRight,
+  Mail
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { cn } from './lib/utils';
 import { logout } from './lib/auth';
+import { webmailUrl } from './lib/webmail';
+import { TeacherSessionGuard } from './components/TeacherSessionGuard';
 import { getCurrentActor } from './lib/actor';
 import { fetchSchoolSettings, getCachedSchoolSettings } from './lib/schoolSettings';
 import { UserRole } from './types';
@@ -177,7 +180,7 @@ const DashboardPage = () => {
   };
 
   const isAccountsSidebarTab = currentView === 'accounts' && activeTab in accountsSidebarSections;
-  const isTeacherSidebarTab = currentView === 'teacher' && ['students', 'curriculum', 'attendance', 'duties', 'feedback', 'coordinator'].includes(activeTab);
+  const isTeacherSidebarTab = currentView === 'teacher' && ['students', 'curriculum', 'attendance', 'duties', 'feedback', 'coordinator', 'results', 'notices'].includes(activeTab);
 
   const renderAdminPortal = () => (
     <div className="min-h-[80vh] flex flex-col items-center justify-center p-8">
@@ -280,6 +283,7 @@ const DashboardPage = () => {
 
   return (
     <ReadOnlyShield>
+    <TeacherSessionGuard role={role} />
     <div className="min-h-screen bg-school-light-gray flex font-sans">
       {/* Sidebar */}
       <motion.aside 
@@ -351,6 +355,23 @@ const DashboardPage = () => {
         </div>
 
         <div className="p-6 border-t border-school-border space-y-4">
+          {role !== 'guardian' && (
+            <a
+              href={webmailUrl()}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(
+                "w-full flex items-center gap-3 rounded-xl px-1 py-1 hover:bg-school-light-gray",
+                !sidebarOpen && "justify-center"
+              )}
+              style={{ fontFamily: "'Anek Bangla', sans-serif" }}
+            >
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-school-blue/10 text-school-blue">
+                <Mail size={20} />
+              </div>
+              {sidebarOpen && <span className="font-bold text-xs text-school-blue">ওয়েবমেইল</span>}
+            </a>
+          )}
           <button
             type="button"
             onClick={() => setActiveTab('settings')}
@@ -409,7 +430,7 @@ const DashboardPage = () => {
                     financials: 'Financials',
                   }[activeTab] ?? 'Accounts Dashboard')
                 : currentView === 'teacher' && activeTab !== 'overview'
-                  ? (({ students: 'আমার ছাত্র', curriculum: 'সিলেবাস / কারিকুলাম', attendance: 'উপস্থিতি', duties: 'আমার দায়িত্ব', feedback: 'কো-অর্ডিনেটর মূল্যায়ন', coordinator: 'Coordinator Hub' } as Record<string, string>)[activeTab] ?? activeTab)
+                  ? (({ students: 'আমার ছাত্র', curriculum: 'সিলেবাস / কারিকুলাম', attendance: 'উপস্থিতি', duties: 'আমার দায়িত্ব', feedback: 'কো-অর্ডিনেটর মূল্যায়ন', coordinator: 'কোঅর্ডিনেটর', results: 'ফলাফল', notices: 'নোটিশ' } as Record<string, string>)[activeTab] ?? activeTab)
                 : activeTab === 'overview'
                   ? `${currentView || 'Admin'} Dashboard`
                   : activeTab}

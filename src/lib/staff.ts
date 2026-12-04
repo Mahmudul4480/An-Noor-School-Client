@@ -7,6 +7,8 @@ import { getCurrentActor, getCurrentActorLabel } from './actor';
 import { provisionLoginAccount } from './provisionAuth';
 import { omitUndefined, toIsoString } from './utils';
 import { syncTeacherAccessFor } from './teacherAccess';
+import { writeActivity } from './activityLog';
+import { DUTY_TAG_LABELS } from './teacherTasks';
 import type {
   DutyAssignment,
   DutyKind,
@@ -50,19 +52,19 @@ export const STAFF_CATEGORIES = [
 
 export const ALL_STAFF_CATEGORIES = [...TEACHER_CATEGORIES, ...STAFF_CATEGORIES];
 
-export const DUTY_OPTIONS: { id: DutyKind; label: string; needsClass?: boolean }[] = [
-  { id: 'class_teacher', label: 'Class Teacher', needsClass: true },
-  { id: 'subject_teacher', label: 'Subject Teacher', needsClass: true },
-  { id: 'coordinator', label: 'Class Coordinator', needsClass: true },
-  { id: 'exam_incharge', label: 'Exam In-charge' },
-  { id: 'sports_incharge', label: 'Sports In-charge' },
-  { id: 'cultural_incharge', label: 'Cultural In-charge' },
-  { id: 'discipline_incharge', label: 'Discipline In-charge' },
-  { id: 'library_incharge', label: 'Library In-charge' },
-  { id: 'transport_incharge', label: 'Transport In-charge' },
-  { id: 'office_duty', label: 'Office Duty' },
-  { id: 'maintenance', label: 'Maintenance Duty' },
-  { id: 'other', label: 'Other Duty' },
+export const DUTY_OPTIONS: { id: DutyKind; label: string; needsClass?: boolean; custom?: boolean }[] = [
+  { id: 'class_teacher', label: DUTY_TAG_LABELS.class_teacher, needsClass: true },
+  { id: 'subject_teacher', label: DUTY_TAG_LABELS.subject_teacher, needsClass: true },
+  { id: 'coordinator', label: DUTY_TAG_LABELS.coordinator, needsClass: true },
+  { id: 'exam_incharge', label: DUTY_TAG_LABELS.exam_incharge, needsClass: true },
+  { id: 'sports_incharge', label: DUTY_TAG_LABELS.sports_incharge },
+  { id: 'cultural_incharge', label: DUTY_TAG_LABELS.cultural_incharge },
+  { id: 'discipline_incharge', label: DUTY_TAG_LABELS.discipline_incharge },
+  { id: 'library_incharge', label: DUTY_TAG_LABELS.library_incharge },
+  { id: 'transport_incharge', label: DUTY_TAG_LABELS.transport_incharge },
+  { id: 'office_duty', label: DUTY_TAG_LABELS.office_duty },
+  { id: 'maintenance', label: DUTY_TAG_LABELS.maintenance },
+  { id: 'other', label: DUTY_TAG_LABELS.other, custom: true },
 ];
 
 export function trackFromCategory(category: string): StaffTrack {
@@ -349,12 +351,14 @@ export async function requestDutyAssignment(params: {
   className?: string;
   section?: string;
   note?: string;
+  title?: string;
 }): Promise<StaffMember> {
   const option = DUTY_OPTIONS.find((item) => item.id === params.kind);
   if (!option) throw new Error('Duty select করুন।');
   if (option.needsClass && !params.className) throw new Error('Class select করুন।');
 
-  const titleParts = [option.label];
+  if (option.custom && !params.title?.trim()) throw new Error('ট্যাগের নাম লিখুন।');
+  const titleParts = [params.title?.trim() || option.label];
   if (params.className) titleParts.push(params.className);
   if (params.section) titleParts.push(params.section);
 
@@ -375,6 +379,7 @@ export async function requestDutyAssignment(params: {
     duties: [...params.person.duties, duty],
   };
   await persistStaff(updated);
+  await writeActivity({ action: 'create', entity: 'duty', entityId: duty.id, summary: `${params.person.name} · ${duty.title}` });
   return updated;
 }
 
@@ -384,13 +389,15 @@ export async function assignDutyDirect(params: {
   className?: string;
   section?: string;
   note?: string;
+  title?: string;
   actorName: string;
 }): Promise<StaffMember> {
   const option = DUTY_OPTIONS.find((item) => item.id === params.kind);
-  if (!option) throw new Error('Duty select করুন।');
-  if (option.needsClass && !params.className) throw new Error('Class select করুন।');
+  if (!option) throw new Error('দায়িত্ব বেছে নিন।');
+  if (option.needsClass && !params.className) throw new Error('ক্লাস বেছে নিন।');
+  if (option.custom && !params.title?.trim()) throw new Error('ট্যাগের নাম লিখুন।');
 
-  const titleParts = [option.label];
+  const titleParts = [params.title?.trim() || option.label];
   if (params.className) titleParts.push(params.className);
   if (params.section) titleParts.push(params.section);
   const now = new Date().toISOString();
@@ -422,6 +429,7 @@ export async function assignDutyDirect(params: {
     duties: [...params.person.duties, duty],
   };
   await persistStaff(updated);
+  await writeActivity({ action: 'approve', entity: 'duty', entityId: duty.id, summary: `${params.person.name} · ${duty.title}` });
   return updated;
 }
 
@@ -456,6 +464,12 @@ export async function reviewDutyAssignment(params: {
     ),
   };
   await persistStaff(updated);
+  await writeActivity({
+    action: params.action === 'approved' ? 'approve' : 'reject',
+    entity: 'duty',
+    entityId: params.dutyId,
+    summary: params.person.name,
+  });
   return updated;
 }
 
@@ -487,6 +501,57 @@ export async function fetchStaffMemberForCurrentUser(): Promise<StaffMember | nu
     if (match) return match;
   }
   return null;
+}
+
+/** Creates a staff profile for a newly approved teacher login. Leaves an existing profile untouched. */
+export async function ensureTeacherStaff(input: {
+  email: string;
+  name: string;
+  mobile?: string;
+  className?: string;
+  section?: string;
+  uid?: string;
+  grantedBy: string;
+  grantedAt: string;
+}): Promise<void> {
+  const email = input.email.trim().toLowerCase();
+  const people = await fetchStaffMembers();
+  const existing = people.find((person) => person.email?.trim().toLowerCase() === email);
+  if (existing) {
+    await syncTeacherAccessFor(existing);
+    return;
+  }
+  const duty: DutyAssignment | null = input.className
+    ? {
+        id: `class-${input.uid || email}`,
+        kind: 'class_teacher',
+        title: `${DUTY_TAG_LABELS.class_teacher} • ${input.className}${input.section ? ` • ${input.section}` : ''}`,
+        className: input.className,
+        section: input.section || undefined,
+        status: 'active',
+        requestedBy: input.grantedBy,
+        requestedAt: input.grantedAt,
+        approvedBy: input.grantedBy,
+        approvedAt: input.grantedAt,
+      }
+    : null;
+  const person: StaffMember = {
+    id: input.uid || email,
+    employeeId: input.mobile || email,
+    track: 'teacher',
+    category: 'Teacher',
+    designation: 'Teacher',
+    name: input.name,
+    email,
+    phone: input.mobile || '',
+    joiningDate: input.grantedAt.slice(0, 10),
+    documents: [],
+    duties: duty ? [duty] : [],
+    status: 'active',
+    createdBy: input.grantedBy,
+    createdAt: input.grantedAt,
+  };
+  await persistStaff(person);
 }
 
 /** `classLabel` may be "Play – Rawdah"; teachers of that section or of the whole class match. */

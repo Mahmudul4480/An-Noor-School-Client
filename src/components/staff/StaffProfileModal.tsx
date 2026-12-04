@@ -30,10 +30,12 @@ export function StaffProfileModal({
   const [className, setClassName] = React.useState(CLASS_OPTIONS[0]);
   const [section, setSection] = React.useState('');
   const [note, setNote] = React.useState('');
+  const [title, setTitle] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
   const [message, setMessage] = React.useState('');
-  const needsClass = DUTY_OPTIONS.find((item) => item.id === kind)?.needsClass;
+  const option = DUTY_OPTIONS.find((item) => item.id === kind);
+  const needsClass = option?.needsClass || option?.custom;
 
   const handleDeploy = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -46,8 +48,9 @@ export function StaffProfileModal({
           person,
           kind,
           className: needsClass ? className : undefined,
-          section: needsClass && kind !== 'coordinator' ? section : undefined,
+          section: needsClass ? section : undefined,
           note,
+          title,
           actorName: getCurrentActorLabel('Principal Office'),
         });
         setMessage('Duty deploy করা হয়েছে।');
@@ -56,8 +59,9 @@ export function StaffProfileModal({
           person,
           kind,
           className: needsClass ? className : undefined,
-          section: needsClass && kind !== 'coordinator' ? section : undefined,
+          section: needsClass ? section : undefined,
           note,
+          title,
         });
         setMessage('Duty request Principal approval-এ পাঠানো হয়েছে।');
       }
@@ -185,11 +189,17 @@ export function StaffProfileModal({
                   </select>
                 </label>
               )}
-              {needsClass && kind !== 'coordinator' && sectionsForClass(className).length > 0 && (
+              {option?.custom && (
+                <label className="block md:col-span-2">
+                  <span className="text-[10px] font-black text-school-muted uppercase tracking-widest">ট্যাগের নাম</span>
+                  <input className={`${inputClass} mt-2`} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="যেমন: পরীক্ষা কমিটি" />
+                </label>
+              )}
+              {needsClass && sectionsForClass(className).length > 0 && (
                 <label className="block">
                   <span className="text-[10px] font-black text-school-muted uppercase tracking-widest">Section</span>
                   <select className={`${inputClass} mt-2`} value={section} onChange={(event) => setSection(event.target.value)}>
-                    <option value="">All sections</option>
+                    <option value="">সব শাখা</option>
                     {sectionsForClass(className).map((item) => (
                       <option key={item} value={item}>{item}</option>
                     ))}
