@@ -37,6 +37,8 @@ import { InvoicingPanel } from './accounts/InvoicingPanel';
 import { IncomePanel } from './accounts/IncomePanel';
 import { InventoryPanel } from './accounts/InventoryPanel';
 import { ApprovalsPanel } from './accounts/ApprovalsPanel';
+import { TuitionReductionPanel } from './accounts/TuitionReductionPanel';
+import { ReEnrollmentPanel } from './accounts/ReEnrollmentPanel';
 import { StaffHrPanel } from './staff/StaffHrPanel';
 import { getFinancialOverview } from '../lib/reports';
 import type { FinancialOverview } from '../types';
@@ -101,6 +103,8 @@ export const AccountsDashboard = ({
     { id: 'students', label: 'Student Management', icon: <Users size={16} /> },
     { id: 'hr', label: 'Staff & Teachers', icon: <Briefcase size={16} /> },
     { id: 'admissions', label: 'Admissions', icon: <ClipboardCheck size={16} /> },
+    { id: 'tuition-cut', label: 'টিউশন ফি কমানো', icon: <Tags size={16} /> },
+    { id: 'reenrollment', label: 'পুনঃভর্তি', icon: <Users size={16} /> },
     { id: 'billing', label: 'Invoicing', icon: <FileText size={16} /> },
     { id: 'income', label: 'Income', icon: <TrendingUp size={16} /> },
     { id: 'expenses', label: 'Expenses', icon: <Receipt size={16} /> },
@@ -280,6 +284,18 @@ export const AccountsDashboard = ({
             animate={{ opacity: 1, y: 0 }}
           >
             <AdmissionsPanel />
+          </motion.div>
+        )}
+
+        {activeSubTab === 'tuition-cut' && (
+          <motion.div key="tuition-cut" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <TuitionReductionPanel />
+          </motion.div>
+        )}
+
+        {activeSubTab === 'reenrollment' && (
+          <motion.div key="reenrollment" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <ReEnrollmentPanel />
           </motion.div>
         )}
 

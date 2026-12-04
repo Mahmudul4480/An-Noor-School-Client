@@ -15,7 +15,8 @@ import { writeActivity } from './activityLog';
 import { feeKindForLineKeys } from './approvalRouting';
 import { isDemoLoginEnabled, waitForAuthUser } from './auth';
 import { fetchAllFeeStructures, resolveClassFeeItems, tuitionFromItems } from './admissions';
-import { ONLINE_PAYMENT_ACCOUNT_ID, recordCollection } from './ledger';
+import { ONLINE_PAYMENT_ACCOUNT_ID, recordCollection, recordFeeDiscount } from './ledger';
+import { remainingTuitionMonths } from './tuitionMonths';
 import { fetchStudents } from './students';
 import { omitUndefined, toIsoString } from './utils';
 import type {
@@ -79,10 +80,12 @@ export function computeDueDate(billingMonth: string, now: Date = new Date()): st
 function normalizeInvoice(data: StudentInvoice): StudentInvoice {
   const paidAmount = Number(data.paidAmount) || 0;
   const totalAmount = Number(data.totalAmount) || 0;
+  const discountAmount = Number(data.discountAmount) || 0;
+  const settled = paidAmount + discountAmount;
   let status = data.status;
   if (status !== 'cancelled') {
-    if (paidAmount >= totalAmount && totalAmount > 0) status = 'paid';
-    else if (paidAmount > 0) status = 'partial';
+    if (settled >= totalAmount && totalAmount > 0) status = 'paid';
+    else if (settled > 0) status = 'partial';
     else if (data.dueDate && data.dueDate < new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)) status = 'overdue';
     else status = 'pending';
   }
@@ -220,6 +223,7 @@ function buildInvoiceForStudent(params: {
     studentName: params.student.name,
     className: params.student.class,
     section: params.student.section,
+    shift: params.student.shift,
     guardianContact: params.student.guardianContact,
     billingMonth: params.billingMonth,
     academicYear: params.academicYear ?? params.billingMonth.slice(0, 4),
@@ -364,6 +368,29 @@ export async function syncClassTuitionInvoices(params: {
   return { created, updated, skippedPaid };
 }
 
+/** Invoices for the rest of the academic year at the student's approved tuition. Existing months are left as they are. */
+export async function generateRemainingTuitionForStudent(student: Student): Promise<number> {
+  const year = student.academicYear || formatBillingMonth().slice(0, 4);
+  const months = remainingTuitionMonths(year, `${formatBillingMonth()}-01`);
+  const structures = await fetchAllFeeStructures();
+  const tuitionAmount = studentTuitionAmount(student, tuitionFromItems(resolveClassFeeItems(structures, student.class)));
+  const existing = await fetchInvoices({ studentId: student.studentId });
+  let created = 0;
+  for (const billingMonth of months) {
+    if (existing.some((invoice) => invoice.studentId === student.studentId && invoiceHasTuition(invoice, billingMonth))) continue;
+    const invoiceNumber = await generateInvoiceNumber(billingMonth);
+    await saveInvoice(buildInvoiceForStudent({
+      student,
+      billingMonth,
+      tuitionAmount,
+      invoiceNumber,
+      academicYear: year,
+    }), { isNew: true });
+    created += 1;
+  }
+  return created;
+}
+
 export interface CreateManualInvoiceInput {
   studentId: string;
   billingMonth: string;
@@ -429,15 +456,18 @@ export async function recordInvoicePayment(params: {
   reference?: string;
   gatewayRef?: string;
   gatewayProvider?: StudentInvoice['gatewayProvider'];
+  discountAmount?: number;
+  discountReason?: string;
+  discountAccountId?: string;
 }): Promise<StudentInvoice> {
   const invoices = await fetchInvoices();
   const invoice = invoices.find((item) => item.id === params.invoiceId);
   if (!invoice) throw new Error('Invoice not found.');
   if (invoice.status === 'cancelled') throw new Error('Cancelled invoice cannot be paid.');
-  if (params.amount <= 0) throw new Error('Payment amount must be greater than zero.');
-
-  const remaining = invoice.totalAmount - invoice.paidAmount;
-  if (params.amount > remaining) {
+  const discount = Number(params.discountAmount) || 0;
+  if (params.amount < 0 || (params.amount <= 0 && discount <= 0)) throw new Error('Payment amount must be greater than zero.');
+  const remaining = invoice.totalAmount - invoice.paidAmount - (invoice.discountAmount || 0);
+  if (params.amount + discount > remaining + 0.001) {
     throw new Error(`Payment exceeds due amount. Remaining: ৳ ${remaining.toLocaleString('en-BD')}`);
   }
 
@@ -446,8 +476,12 @@ export async function recordInvoicePayment(params: {
   const updated = normalizeInvoice({
     ...invoice,
     paidAmount,
+    discountAmount: (invoice.discountAmount || 0) + discount,
+    discountReason: params.discountReason || invoice.discountReason,
+    discountAccountId: params.discountAccountId || invoice.discountAccountId,
+    hasConcession: discount > 0 || invoice.hasConcession,
     receiptNumber,
-    paidAt: paidAmount >= invoice.totalAmount ? new Date().toISOString() : invoice.paidAt,
+    paidAt: paidAmount + (invoice.discountAmount || 0) + discount >= invoice.totalAmount ? new Date().toISOString() : invoice.paidAt,
     paymentMethod: params.paymentMethod,
     paymentAccountId: params.accountId,
     paymentReference: params.reference ?? invoice.paymentReference,
@@ -466,7 +500,7 @@ export async function recordInvoicePayment(params: {
       ? `Ref: ${params.reference}`
       : undefined;
 
-  await recordCollection({
+  if (params.amount > 0) await recordCollection({
     accountId: params.accountId,
     amount: params.amount,
     reference: `Fee Payment — ${invoice.invoiceNumber} (${invoice.studentName})`,
@@ -474,6 +508,16 @@ export async function recordInvoicePayment(params: {
     relatedType: 'invoice',
     note: ledgerNote,
   });
+  if (discount > 0) {
+    await recordFeeDiscount({
+      gross: params.amount + discount,
+      discount,
+      net: params.amount,
+      discountAccountId: params.discountAccountId,
+      reference: `Fee Payment — ${invoice.invoiceNumber} (${invoice.studentName})`,
+      relatedId: invoice.id,
+    });
+  }
 
   return saveInvoice(updated);
 }
@@ -485,6 +529,9 @@ export async function markInvoicePaidAtSchool(params: {
   /** Deposit slip / transaction number when the money went into a bank or MFS account */
   reference?: string;
   requestedBy?: string;
+  discountAmount?: number;
+  discountReason?: string;
+  discountAccountId?: string;
 }): Promise<StudentInvoice> {
   const invoices = await fetchInvoices();
   const invoice = invoices.find((item) => item.id === params.invoiceId);
@@ -492,12 +539,17 @@ export async function markInvoicePaidAtSchool(params: {
   if (invoice.status === 'paid') throw new Error('Invoice already paid.');
   if (invoice.status === 'cancelled') throw new Error('Cancelled invoice cannot be paid.');
   if (invoice.paymentApprovalStatus === 'pending') {
-    throw new Error('This payment is already waiting for Principal approval.');
+    throw new Error('এই জমা ইতিমধ্যে অনুমোদনের অপেক্ষায়।');
   }
   if (!params.accountId) throw new Error('Receiving account select করুন।');
 
-  const amount = invoice.totalAmount - invoice.paidAmount;
-  if (amount <= 0) throw new Error('This invoice is already paid.');
+  const discount = Math.max(0, Number(params.discountAmount) || 0);
+  const due = invoice.totalAmount - invoice.paidAmount - (invoice.discountAmount || 0);
+  if (discount > due) throw new Error('ছাড় বকেয়া টাকার চেয়ে বেশি।');
+  const amount = Math.round((due - discount) * 100) / 100;
+  if (amount <= 0 && discount <= 0) throw new Error('This invoice is already paid.');
+  if (discount > 0 && !params.discountReason?.trim()) throw new Error('ছাড়ের কারণ লিখুন');
+  if (discount > 0 && !params.discountAccountId) throw new Error('ছাড় কোন খাতে যাবে, অ্যাকাউন্ট বেছে নিন');
 
   return saveInvoice(
     normalizeInvoice({
@@ -507,6 +559,10 @@ export async function markInvoicePaidAtSchool(params: {
       pendingPaymentAccountId: params.accountId,
       pendingPaymentMethod: params.paymentMethod,
       pendingPaymentReference: params.reference?.trim() || undefined,
+      pendingDiscountAmount: discount || undefined,
+      pendingDiscountReason: params.discountReason?.trim() || undefined,
+      pendingDiscountAccountId: params.discountAccountId,
+      hasConcession: discount > 0 || invoice.hasConcession === true,
       paymentRequestedAt: new Date().toISOString(),
       paymentRequestedBy: params.requestedBy ?? getCurrentActorLabel('Accounts Department'),
     }),
@@ -546,6 +602,9 @@ export async function reviewInvoicePayment(params: {
       accountId,
       paymentMethod: paymentMethod === 'gateway' || paymentMethod === 'online' ? 'cash' : paymentMethod,
       reference: params.invoice.pendingPaymentReference,
+      discountAmount: params.invoice.pendingDiscountAmount,
+      discountReason: params.invoice.pendingDiscountReason,
+      discountAccountId: params.invoice.pendingDiscountAccountId,
     });
   }
   await writeActivity({
@@ -561,7 +620,7 @@ export async function reviewInvoicePayment(params: {
 export function computeInvoiceStats(invoices: StudentInvoice[]) {
   const pending = invoices.filter((invoice) => invoice.status === 'pending' || invoice.status === 'overdue' || invoice.status === 'partial');
   const paid = invoices.filter((invoice) => invoice.status === 'paid');
-  const totalDue = pending.reduce((sum, invoice) => sum + (invoice.totalAmount - invoice.paidAmount), 0);
+  const totalDue = pending.reduce((sum, invoice) => sum + Math.max(0, invoice.totalAmount - invoice.paidAmount - (invoice.discountAmount || 0)), 0);
   const totalCollected = paid.reduce((sum, invoice) => sum + invoice.totalAmount, 0);
 
   return {

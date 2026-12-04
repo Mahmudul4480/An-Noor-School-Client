@@ -218,7 +218,7 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
               <h2 className="text-xl font-black uppercase tracking-tight mb-2 leading-tight">{student.name}</h2>
               <div className="space-y-1 text-[10px] opacity-80 font-black uppercase tracking-widest">
                 <p className="bg-white/10 py-1 px-3 rounded-full mb-1">ID: <span className="text-school-gold">{student.studentId}</span></p>
-                <p>{student.class}{student.section ? ` • ${student.section}` : ''}</p>
+                <p>{student.class}{student.shift === 'day' ? ' • ডে শিফট' : student.shift === 'morning' ? ' • মর্নিং শিফট' : student.section ? ` • ${student.section}` : ''}</p>
                 {student.roll && <p>Roll No: {student.roll}</p>}
               </div>
               

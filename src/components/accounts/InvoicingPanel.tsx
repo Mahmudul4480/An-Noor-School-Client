@@ -31,7 +31,9 @@ import { fetchInvoiceItemCategories } from '../../lib/invoiceItems';
 import { fetchAccounts, ONLINE_PAYMENT_ACCOUNT_ID } from '../../lib/ledger';
 import { fetchStudents } from '../../lib/students';
 import { isPaymentGatewayConfigured } from '../../lib/payments';
-import { CLASS_OPTIONS, sectionsForClass } from '../../lib/schoolConstants';
+import { CLASS_OPTIONS } from '../../lib/schoolConstants';
+import { SHIFT_OPTIONS, shiftLabel } from '../../lib/shifts';
+import { toWesternDigits } from '../../lib/inventoryQuantity';
 import { InvoiceReceiptModal } from '../InvoiceReceiptModal';
 import { FeeStructureModal } from './FeeStructureModal';
 import { InvoiceItemCatalogModal } from './InvoiceItemCatalogModal';
@@ -57,6 +59,7 @@ const METHOD_FOR_ACCOUNT: Record<LedgerAccount['type'], CollectionMethod> = {
   bank: 'bank',
   mobile: 'mobile',
   online: 'bank',
+  nominal: 'cash',
 };
 
 /** One editable row in the manual invoice builder. */
@@ -112,12 +115,17 @@ export function InvoicingPanel() {
   const [payInvoice, setPayInvoice] = React.useState<StudentInvoice | null>(null);
   const [payMethod, setPayMethod] = React.useState<CollectionMethod>('cash');
   const [payReference, setPayReference] = React.useState('');
+  const [payDiscount, setPayDiscount] = React.useState('');
+  const [payReason, setPayReason] = React.useState('');
+  const [payDiscountAccount, setPayDiscountAccount] = React.useState('');
   const [payError, setPayError] = React.useState('');
 
   const [catalog, setCatalog] = React.useState<InvoiceItemCategory[]>([]);
   const [showItemCatalog, setShowItemCatalog] = React.useState(false);
   const [manualClass, setManualClass] = React.useState('');
-  const [manualSection, setManualSection] = React.useState('');
+  const [manualShift, setManualShift] = React.useState('');
+  const [invoiceQuery, setInvoiceQuery] = React.useState('');
+  const [searchHits, setSearchHits] = React.useState<StudentInvoice[]>([]);
   const [manualForm, setManualForm] = React.useState({ studentId: '', dueDate: '', note: '' });
   const [manualLines, setManualLines] = React.useState<ManualLine[]>([blankLine()]);
   const [manualError, setManualError] = React.useState('');
@@ -164,7 +172,35 @@ export function InvoicingPanel() {
   }, []);
 
   const stats = computeInvoiceStats(invoices);
-  const filtered = invoices.filter((invoice) => statusFilter === 'all' || invoice.status === statusFilter);
+  const queryText = toWesternDigits(invoiceQuery).trim().toLowerCase();
+  const searched = queryText
+    ? [...invoices, ...searchHits.filter((hit) => !invoices.some((invoice) => invoice.id === hit.id))]
+    : invoices;
+  const filtered = searched.filter((invoice) => {
+    if (statusFilter !== 'all' && invoice.status !== statusFilter) return false;
+    if (!queryText) return true;
+    const student = students.find((item) => item.studentId === invoice.studentId);
+    const mobile = toWesternDigits(invoice.guardianContact || student?.guardianContact || '');
+    return [invoice.studentName, invoice.studentId, invoice.invoiceNumber, mobile]
+      .some((value) => toWesternDigits(String(value ?? '')).toLowerCase().includes(queryText));
+  });
+
+  React.useEffect(() => {
+    const text = toWesternDigits(invoiceQuery).trim();
+    if (text.length < 3) { setSearchHits([]); return; }
+    const handle = window.setTimeout(() => {
+      fetchInvoices()
+        .then((rows) => {
+          const needle = text.toLowerCase();
+          setSearchHits(rows.filter((invoice) => {
+            const mobile = toWesternDigits(invoice.guardianContact || '');
+            return [invoice.studentId, invoice.studentName, mobile].some((value) => toWesternDigits(String(value)).toLowerCase().includes(needle));
+          }));
+        })
+        .catch(() => setSearchHits([]));
+    }, 300);
+    return () => window.clearTimeout(handle);
+  }, [invoiceQuery]);
   const onlineAccount = accounts.find((account) => account.id === ONLINE_PAYMENT_ACCOUNT_ID);
   const gatewayReady = isPaymentGatewayConfigured();
   // the online account is fed by the gateway, so counter collections never land there
@@ -225,6 +261,9 @@ export function InvoicingPanel() {
         accountId: payAccountId,
         paymentMethod: payMethod,
         reference: payReference.trim() || undefined,
+        discountAmount: Number(payDiscount) || 0,
+        discountReason: payReason,
+        discountAccountId: payDiscountAccount || undefined,
       });
       const accountName = collectionAccounts.find((item) => item.id === payAccountId)?.name ?? payAccountId;
       setPayInvoice(null);
@@ -243,7 +282,7 @@ export function InvoicingPanel() {
     setManualLines([blankLine()]);
     setManualForm({ studentId: '', dueDate: '', note: '' });
     setManualClass('');
-    setManualSection('');
+    setManualShift('');
     setManualError('');
     setShowManual(true);
   };
@@ -258,14 +297,14 @@ export function InvoicingPanel() {
   const classStudents = React.useMemo(
     () =>
       students
-        .filter((student) => student.class === manualClass && (!manualSection || student.section === manualSection))
+        .filter((student) => student.class === manualClass && (!manualShift || student.shift === manualShift))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [students, manualClass, manualSection],
+    [students, manualClass, manualShift],
   );
 
   const handleManualClassChange = (className: string) => {
     setManualClass(className);
-    setManualSection('');
+    setManualShift('');
     setManualForm((prev) => ({ ...prev, studentId: '' }));
     setManualError('');
   };
@@ -360,6 +399,14 @@ export function InvoicingPanel() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
+              <input
+                type="search"
+                value={invoiceQuery}
+                onChange={(event) => setInvoiceQuery(event.target.value)}
+                placeholder="নাম, আইডি বা মোবাইল"
+                className="px-4 py-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold outline-none"
+                style={{ fontFamily: "'Anek Bangla', sans-serif" }}
+              />
               <input
                 type="month"
                 value={billingMonth}
@@ -651,8 +698,23 @@ export function InvoicingPanel() {
                 <div className="p-3 bg-red-50 border border-red-100 rounded-xl text-[11px] font-bold text-red-600">{payError}</div>
               )}
 
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>
+                <input value={payDiscount} onChange={(event) => setPayDiscount(event.target.value)} placeholder="ছাড় (৳)" className="px-3 py-2 border rounded-xl text-xs font-bold" />
+                <select value={payReason} onChange={(event) => setPayReason(event.target.value)} className="px-3 py-2 border rounded-xl text-xs font-bold">
+                  <option value="">কারণ</option>
+                  <option>ভাই-বোন</option>
+                  <option>শিক্ষকের সন্তান</option>
+                  <option>আর্থিক অস্বচ্ছলতা</option>
+                  <option>মেধাবৃত্তি</option>
+                  <option>অন্যান্য</option>
+                </select>
+                <select value={payDiscountAccount} onChange={(event) => setPayDiscountAccount(event.target.value)} className="px-3 py-2 border rounded-xl text-xs font-bold">
+                  <option value="">ছাড়ের খাত</option>
+                  {accounts.filter((account) => account.type === 'nominal').map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+                </select>
+              </div>
               <p className="text-[10px] font-bold text-school-muted">
-                Submit করলে Principal approval-এ যাবে। Approve হলে ledger-এ post হবে এবং receipt generate হবে।
+                ছাড় না থাকলে ম্যানেজার অনুমোদন করেন। ছাড় থাকলে প্রিন্সিপাল অনুমোদন করেন।
               </p>
 
               <div className="flex justify-end gap-3">
@@ -706,21 +768,19 @@ export function InvoicingPanel() {
                       </option>
                     ))}
                   </select>
-                  {sectionsForClass(manualClass).length > 0 && (
-                    <select
-                      value={manualSection}
-                      onChange={(e) => {
-                        setManualSection(e.target.value);
-                        setManualForm((prev) => ({ ...prev, studentId: '' }));
-                      }}
-                      className="w-full mt-2 px-4 py-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold outline-none"
-                    >
-                      <option value="">All sections</option>
-                      {sectionsForClass(manualClass).map((sec) => (
-                        <option key={sec} value={sec}>{sec}</option>
-                      ))}
-                    </select>
-                  )}
+                  <select
+                    value={manualShift}
+                    onChange={(e) => {
+                      setManualShift(e.target.value);
+                      setManualForm((prev) => ({ ...prev, studentId: '' }));
+                    }}
+                    className="w-full mt-2 px-4 py-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold outline-none"
+                  >
+                    <option value="">সব শিফট</option>
+                    {SHIFT_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="space-y-1.5">
@@ -918,6 +978,7 @@ export function InvoicingPanel() {
 
       {receiptInvoice && (
         <InvoiceReceiptModal
+          showAccount
           invoice={receiptInvoice}
           account={accounts.find((account) => account.id === receiptInvoice.paymentAccountId)}
           guardianName={students.find((student) => student.studentId === receiptInvoice.studentId)?.guardianName}

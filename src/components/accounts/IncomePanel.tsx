@@ -25,6 +25,7 @@ const METHOD_FOR_ACCOUNT: Record<LedgerAccount['type'], NonNullable<IncomeEntry[
   bank: 'bank',
   mobile: 'mobile',
   online: 'bank',
+  nominal: 'cash',
 };
 
 export function IncomePanel() {
@@ -179,7 +180,7 @@ export function IncomePanel() {
             <TrendingUp size={16} className="text-emerald-500" /> Manual Income Entry
           </h3>
           <p className="text-[10px] text-school-muted font-bold uppercase tracking-widest mb-6">
-            Tuition ও admission ছাড়া অন্য সব income — Principal approve করলে ledger-এ যাবে
+            টিউশন, ভর্তি ও অন্যান্য ফি (খেলা, উন্নয়ন, কল্যাণ, অনুষ্ঠান, সফর, লাইব্রেরি) ম্যানেজার অনুমোদন করেন। ছাড় প্রিন্সিপালের কাছে যায়। অন্য আয় প্রিন্সিপাল অনুমোদন করেন।
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">

@@ -15,7 +15,7 @@ import { omitUndefined, toIsoString } from './utils';
 import { createIncomeEntry } from './income';
 import { queuesForApproval } from './approvalGate';
 import { submitChangeRequest, type ChangeAction } from './changeRequests';
-import type { AssetCategory, AssetCondition, AssetLocationLog, AssetStatus, AssetValueLog, SchoolAsset } from '../types';
+import type { AssetCategory, AssetCondition, AssetLocationLog, AssetStatus, AssetSubCategory, AssetValueLog, SchoolAsset } from '../types';
 
 const ASSET_QUEUED_MESSAGE = 'এই অ্যাসেট পরিবর্তন প্রিন্সিপালের অনুমোদনের জন্য পাঠানো হয়েছে। অনুমোদনের আগে রেজিস্ট্রি বদলাবে না।';
 
@@ -724,4 +724,40 @@ export async function removeAsset(input: {
   await persistAsset(updated);
   await persistValueLog(log);
   return { asset: updated, log };
+}
+
+const SUBS_COLLECTION = 'assetSubCategories';
+const LOCAL_SUBS_KEY = 'an-noor-asset-subs';
+
+export async function fetchAssetSubCategories(): Promise<AssetSubCategory[]> {
+  if (isDemoLoginEnabled) {
+    try {
+      return JSON.parse(localStorage.getItem(LOCAL_SUBS_KEY) || '[]') as AssetSubCategory[];
+    } catch {
+      return [];
+    }
+  }
+  await waitForAuthUser();
+  const snapshot = await getDocs(query(collection(db, SUBS_COLLECTION)));
+  return snapshot.docs.map((document) => ({ ...(document.data() as AssetSubCategory), id: document.id }));
+}
+
+/** Principal / Managing Partner adds a sub-category. Existing categories are not changed. */
+export async function addAssetSubCategory(input: { headId: string; name: string }): Promise<AssetSubCategory> {
+  const name = input.name.trim();
+  if (!name) throw new Error('উপ-বিভাগের নাম লিখুন');
+  const row: AssetSubCategory = {
+    id: `sub-${Date.now()}`,
+    headId: input.headId,
+    name,
+    createdAt: new Date().toISOString(),
+    createdBy: getCurrentActorLabel('Principal'),
+  };
+  if (isDemoLoginEnabled) {
+    const all = await fetchAssetSubCategories();
+    localStorage.setItem(LOCAL_SUBS_KEY, JSON.stringify([...all, row]));
+    return row;
+  }
+  await setDoc(doc(db, SUBS_COLLECTION, row.id), omitUndefined({ ...row, createdAt: serverTimestamp() }));
+  return row;
 }

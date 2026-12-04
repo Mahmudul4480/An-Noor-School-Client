@@ -1,4 +1,5 @@
 import { ClassCountCards } from './common/ClassCountCards';
+import { StaffCategoryBoard } from './staff/StaffCategoryBoard';
 import { TeacherAccessSync } from './principal/TeacherAccessSync';
 import { TeacherAccessPanel } from './TeacherAccessPanel';
 import React from 'react';
@@ -129,7 +130,7 @@ const PrincipalDashboardInner = () => {
           { key: 'dues' as const, label: 'আদায় বাকি (Uncollected Dues)', value: dues ? tk(dues.total) : '…', sub: dues ? `${dues.rows.length} জন ছাত্র/ছাত্রী` : '', icon: <AlertTriangle />, color: 'text-red-500', bg: 'bg-red-50' },
           { key: 'assets' as const, label: 'সম্পদ (Assets)', value: assets ? tk(assets.value) : '…', sub: assets ? `${assets.count} টি সক্রিয় সম্পদ` : '', icon: <BookOpen />, color: 'text-school-gold', bg: 'bg-amber-50' },
           { key: null, label: 'মোট ছাত্র/ছাত্রী (Enrollment)', value: enroll ? String(enroll.count) : '…', sub: 'Active students', icon: <Users />, color: 'text-school-blue', bg: 'bg-blue-50' },
-          { key: null, label: 'Staff KPI', value: 'Not tracked yet', sub: 'এখনো ট্র্যাক করা হয় না', icon: <Award />, color: 'text-slate-400', bg: 'bg-slate-50' },
+          { key: null, label: 'Staff KPI', value: 'এখনো ট্র্যাক হচ্ছে না', sub: '', icon: <Award />, color: 'text-slate-400', bg: 'bg-slate-50' },
           { key: null, label: 'আজকের উপস্থিতি (Attendance)', value: attToday ? (attToday.total ? `${attToday.present} / ${attToday.total}` : 'এখনো নেওয়া হয়নি') : '—', sub: attToday ? `${attToday.classes}টি ক্লাস • বিস্তারিত: উপস্থিতি ও সিলেবাস ট্যাব` : '', icon: <UserCheck />, color: 'text-emerald-500', bg: 'bg-emerald-50' },
         ].map((stat, idx) => {
           const clickable = canDrill && stat.key && !loading;
@@ -185,6 +186,9 @@ const PrincipalDashboardInner = () => {
             animate={{ opacity: 1, scale: 1 }}
             className="grid grid-cols-1 lg:grid-cols-2 gap-6"
           >
+            <div className="lg:col-span-2">
+              <StaffCategoryBoard />
+            </div>
             <div className="lg:col-span-2">
               <LowStockAlertCard />
             </div>
@@ -323,7 +327,7 @@ const PrincipalDashboardInner = () => {
                    {['Academic Index (ফলাফল)', 'Attendance Index (উপস্থিতি)', 'Staff KPI / Satisfaction'].map((label) => (
                      <div key={label} className="flex justify-between items-center p-4 bg-slate-50 rounded-2xl">
                         <span className="text-[10px] font-black text-school-blue uppercase tracking-widest">{label}</span>
-                        <span className="text-[10px] font-black text-slate-400">Not tracked yet</span>
+                        <span className="text-[10px] font-black text-slate-400">এখনো ট্র্যাক হচ্ছে না</span>
                      </div>
                    ))}
                 </div>

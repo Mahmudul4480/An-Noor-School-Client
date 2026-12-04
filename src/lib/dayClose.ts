@@ -4,6 +4,7 @@ import { collection, doc, getDocs, query, setDoc, updateDoc, where } from 'fireb
 import { toIsoString } from './utils';
 import { db } from './firebase';
 import { isDemoLoginEnabled, waitForAuthUser } from './auth';
+import { splitIncomeExpense } from './feeRecognition';
 import { computeAllBalances, effectiveEntries, fetchAccounts, fetchEntries } from './ledger';
 import { fetchExpenses } from './expenses';
 import type { DayCloseRecord, LedgerEntry } from '../types';
@@ -59,9 +60,10 @@ export function rangeIncomeExpense(
     entries.filter((entry) => entry.relatedType === 'expense' && entry.relatedId).map((entry) => entry.relatedId as string),
   );
   const unpostedExpenses = expenses.filter((expense) => inRange(expense.date) && !ledgerExpenseIds.has(expense.id));
+  const split = splitIncomeExpense(rangeEntries);
   return {
-    totalIncome: sumEntries(rangeEntries, 'credit'),
-    totalExpense: sumEntries(rangeEntries, 'debit') + unpostedExpenses.reduce((s, e) => s + e.amount, 0),
+    totalIncome: split.income,
+    totalExpense: split.expense + unpostedExpenses.reduce((s, e) => s + e.amount, 0),
     unpostedExpenses,
   };
 }

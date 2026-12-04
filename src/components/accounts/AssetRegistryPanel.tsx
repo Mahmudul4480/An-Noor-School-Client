@@ -19,6 +19,8 @@ import {
 import { cn, formatSignedBdt } from '../../lib/utils';
 import {
   addAssetCategory,
+  addAssetSubCategory,
+  fetchAssetSubCategories,
   applyAnnualDepreciation,
   bookValue,
   canApplyDepreciation,
@@ -36,7 +38,9 @@ import {
   suggestCategoryPrefix,
 } from '../../lib/assets';
 import { fetchAccounts, ONLINE_PAYMENT_ACCOUNT_ID } from '../../lib/ledger';
-import type { AssetCategory, AssetCondition, AssetLocationLog, AssetStatus, AssetValueLog, LedgerAccount, SchoolAsset } from '../../types';
+import type { AssetCategory, AssetCondition, AssetLocationLog, AssetStatus, AssetSubCategory, AssetValueLog, LedgerAccount, SchoolAsset } from '../../types';
+import { ASSET_HEADS, headForCategoryName } from '../../lib/assetHeads';
+import { isOwnerLevel, readStoredRole } from '../../lib/roles';
 
 const CONDITION_OPTIONS: { value: AssetCondition; label: string }[] = [
   { value: 'excellent', label: 'Excellent' },
@@ -66,6 +70,11 @@ export function AssetRegistryPanel() {
   const [error, setError] = React.useState('');
   const [search, setSearch] = React.useState('');
   const [filterCategoryId, setFilterCategoryId] = React.useState<string>('all');
+  const [headFilter, setHeadFilter] = React.useState('all');
+  const [subFilter, setSubFilter] = React.useState('all');
+  const [subCategories, setSubCategories] = React.useState<AssetSubCategory[]>([]);
+  const [newSubName, setNewSubName] = React.useState('');
+  const owner = isOwnerLevel(readStoredRole());
   const [showRegister, setShowRegister] = React.useState(false);
   const [showAddCategory, setShowAddCategory] = React.useState(false);
   const [movingAsset, setMovingAsset] = React.useState<SchoolAsset | null>(null);
@@ -108,14 +117,16 @@ export function AssetRegistryPanel() {
     setLoading(true);
     setError('');
     try {
-      const [categoryData, assetData, logData, valueData, accountData] = await Promise.all([
+      const [categoryData, assetData, logData, valueData, accountData, subData] = await Promise.all([
         fetchAssetCategories(),
         fetchAssets(),
         fetchAssetLocationLogs(),
         fetchAssetValueLogs(),
         fetchAccounts(),
+        fetchAssetSubCategories(),
       ]);
       setCategories(categoryData);
+      setSubCategories(subData);
       setAssets(assetData);
       setLocationLogs(logData);
       setValueLogs(valueData);
@@ -140,15 +151,20 @@ export function AssetRegistryPanel() {
   const filteredAssets = assets.filter((asset) => {
     const matchesStatus =
       statusFilter === 'all' || (statusFilter === 'active' ? isAssetActive(asset) : asset.status === statusFilter);
+    const head = asset.headId || headForCategoryName(asset.categoryName).id;
     const matchesCategory = filterCategoryId === 'all' || asset.categoryId === filterCategoryId;
+    const matchesHead = headFilter === 'all' || head === headFilter;
+    const subLabel = asset.subCategoryName || asset.categoryName;
+    const matchesSub = subFilter === 'all' || subLabel === subFilter;
     const queryText = search.trim().toLowerCase();
     const matchesSearch =
       !queryText ||
       asset.name.toLowerCase().includes(queryText) ||
       asset.assetNumber.toLowerCase().includes(queryText) ||
       asset.categoryName.toLowerCase().includes(queryText) ||
+      (asset.subCategoryName?.toLowerCase().includes(queryText) ?? false) ||
       (asset.location?.toLowerCase().includes(queryText) ?? false);
-    return matchesStatus && matchesCategory && matchesSearch;
+    return matchesStatus && matchesCategory && matchesHead && matchesSub && matchesSearch;
   });
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -374,29 +390,24 @@ export function AssetRegistryPanel() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-8">
-              {stats.byCategory.map(({ category, count, value }, idx) => (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+              {ASSET_HEADS.map((head) => {
+                const inHead = assets.filter((asset) => (asset.headId || headForCategoryName(asset.categoryName).id) === head.id && isAssetActive(asset));
+                const count = inHead.length;
+                const value = inHead.reduce((sum, asset) => sum + bookValue(asset), 0);
+                return (
                 <button
-                  key={category.id}
+                  key={head.id}
                   type="button"
-                  onClick={() => setFilterCategoryId(filterCategoryId === category.id ? 'all' : category.id)}
-                  className={cn(
-                    'p-4 rounded-[1.5rem] border text-left transition-all hover:shadow-md',
-                    filterCategoryId === category.id
-                      ? 'border-school-gold bg-amber-50 shadow-md'
-                      : 'border-slate-100 bg-white',
-                  )}
+                  onClick={() => { setHeadFilter(headFilter === head.id ? 'all' : head.id); setSubFilter('all'); }}
+                  className={cn('p-4 rounded-[1.5rem] border text-left', headFilter === head.id ? 'border-school-gold bg-amber-50' : 'border-slate-100 bg-white')}
                 >
-                  <div className="flex justify-between items-start mb-3">
-                    <div className="p-2 bg-slate-50 text-school-blue rounded-lg">{categoryIcon(idx)}</div>
-                    <span className="text-xs font-black text-school-blue">{count}</span>
-                  </div>
-                  <p className="text-[9px] font-black text-school-muted uppercase tracking-widest leading-tight">
-                    {category.name}
-                  </p>
+                  <p className="text-xs font-black text-school-blue">{count}</p>
+                  <p className="text-[11px] font-bold mt-1" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>{head.name}</p>
                   <p className="text-[10px] font-black text-school-blue mt-1">৳ {value.toLocaleString('en-BD')}</p>
                 </button>
-              ))}
+                );
+              })}
             </div>
 
             <div className="flex flex-col md:flex-row gap-3 mb-6">
@@ -421,18 +432,39 @@ export function AssetRegistryPanel() {
                 <option value="all">All</option>
               </select>
               <select
-                value={filterCategoryId}
-                onChange={(e) => setFilterCategoryId(e.target.value)}
-                className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold outline-none focus:ring-2 ring-school-gold/20"
+                value={headFilter}
+                onChange={(e) => { setHeadFilter(e.target.value); setSubFilter('all'); }}
+                className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold outline-none"
               >
-                <option value="all">All Categories</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
+                <option value="all">সব বিভাগ</option>
+                {ASSET_HEADS.map((head) => <option key={head.id} value={head.id}>{head.name}</option>)}
+              </select>
+              <select
+                value={subFilter}
+                onChange={(e) => setSubFilter(e.target.value)}
+                className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold outline-none"
+              >
+                <option value="all">সব উপ-বিভাগ</option>
+                {(ASSET_HEADS.find((head) => head.id === headFilter)?.legacyNames ?? ASSET_HEADS.flatMap((head) => head.legacyNames))
+                  .concat(subCategories.filter((sub) => headFilter === 'all' || sub.headId === headFilter).map((sub) => sub.name))
+                  .map((name) => <option key={name} value={name}>{name}</option>)}
               </select>
             </div>
+            {owner && headFilter !== 'all' && (
+              <form className="flex gap-2 mb-4" style={{ fontFamily: "'Anek Bangla', sans-serif" }} onSubmit={async (event) => {
+                event.preventDefault();
+                try {
+                  await addAssetSubCategory({ headId: headFilter, name: newSubName });
+                  setNewSubName('');
+                  setSubCategories(await fetchAssetSubCategories());
+                } catch (err) {
+                  setError(userErrorMessage(err));
+                }
+              }}>
+                <input value={newSubName} onChange={(event) => setNewSubName(event.target.value)} placeholder="নতুন উপ-বিভাগ" className="px-3 py-2 border rounded-xl text-xs font-bold" />
+                <button type="submit" className="px-3 py-2 rounded-xl bg-school-blue text-white text-xs font-black">উপ-বিভাগ যোগ</button>
+              </form>
+            )}
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[11px]">

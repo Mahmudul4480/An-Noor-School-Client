@@ -2,7 +2,8 @@ import React from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { Users } from 'lucide-react';
 import { db } from '../../lib/firebase';
-import { CLASS_OPTIONS, CLASS_SECTIONS } from '../../lib/schoolConstants';
+import { CLASS_OPTIONS } from '../../lib/schoolConstants';
+import { shiftLabel } from '../../lib/shifts';
 import { showToast } from '../../lib/toast';
 
 const BN_CLASS: Record<string, string> = {
@@ -13,7 +14,7 @@ const BN_CLASS: Record<string, string> = {
 const bn = (n: number) => n.toLocaleString('bn-BD');
 const norm = (s: unknown) => String(s ?? '').trim().toLowerCase();
 
-type Counts = { total: number; byClass: Record<string, { total: number; sections: Record<string, number> }> };
+type Counts = { total: number; byClass: Record<string, { total: number; shifts: Record<string, number> }> };
 
 /**
  * Live class/section-wise count of ENROLLED students (students.status === 'Active').
@@ -31,15 +32,14 @@ export function ClassCountCards() {
     };
     const unsubS = onSnapshot(query(collection(db, 'students'), where('status', '==', 'Active')), (snap) => {
       const c: Counts = { total: 0, byClass: {} };
-      CLASS_OPTIONS.forEach((k) => { c.byClass[k] = { total: 0, sections: {} }; });
+      CLASS_OPTIONS.forEach((k) => { c.byClass[k] = { total: 0, shifts: {} }; });
       snap.docs.forEach((d) => {
         const data = d.data();
         const cls = CLASS_OPTIONS.find((k) => norm(k) === norm(data.class)) ?? 'অন্যান্য';
-        c.byClass[cls] ??= { total: 0, sections: {} };
+        c.byClass[cls] ??= { total: 0, shifts: {} };
         c.byClass[cls].total += 1;
-        const sec = (CLASS_SECTIONS[cls] ?? []).find((s) => norm(s) === norm(data.section));
-        const key = sec ?? (CLASS_SECTIONS[cls] ? 'সেকশন নেই' : '');
-        if (key) c.byClass[cls].sections[key] = (c.byClass[cls].sections[key] ?? 0) + 1;
+        const key = shiftLabel(data.shift) || 'শিফট নেই';
+        c.byClass[cls].shifts[key] = (c.byClass[cls].shifts[key] ?? 0) + 1;
         c.total += 1;
       });
       setCounts(c); setError(false);
@@ -74,10 +74,10 @@ export function ClassCountCards() {
             <div key={cls} className="rounded-[1.5rem] p-5 bg-white border border-school-border shadow-sm">
               <div className="text-xs font-bold text-school-muted">{BN_CLASS[cls] ?? cls}</div>
               <div className="text-2xl font-black text-school-blue mt-1">{row ? bn(row.total) : '…'}</div>
-              {row && Object.keys(row.sections).length > 0 && (
+              {row && Object.keys(row.shifts).length > 0 && (
                 <div className="flex flex-wrap gap-1 mt-2">
-                  {[...(CLASS_SECTIONS[cls] ?? []), ...Object.keys(row.sections).filter((s) => !(CLASS_SECTIONS[cls] ?? []).includes(s))].map((s) => (
-                    <span key={s} className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-school-blue font-bold">{s}: {bn(row.sections[s] ?? 0)}</span>
+                  {Object.keys(row.shifts).map((s) => (
+                    <span key={s} className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-school-blue font-bold">{s}: {bn(row.shifts[s] ?? 0)}</span>
                   ))}
                 </div>
               )}

@@ -58,7 +58,7 @@ export function inventoryReceiptFromIncome(entry: IncomeEntry, account?: LedgerA
   };
 }
 
-function copyHtml(data: InventorySaleReceiptData, logo: string, label: { en: string; bn: string }): string {
+function copyHtml(data: InventorySaleReceiptData, logo: string, label: { en: string; bn: string }, revealAccounts: boolean): string {
   return `<section class="copy"><div class="card">
     <div class="hd">
       <img src="${logo}" alt="" />
@@ -76,7 +76,7 @@ function copyHtml(data: InventorySaleReceiptData, logo: string, label: { en: str
     <div class="bd">
       <div class="info">
         <div class="f"><span>ক্রেতা</span><b>${escapeHtml(data.buyerName)}</b></div>
-        <div class="f"><span>অ্যাকাউন্ট</span><b>${escapeHtml(data.accountName)}</b></div>
+        ${revealAccounts ? `<div class="f"><span>অ্যাকাউন্ট</span><b>${escapeHtml(data.accountName)}</b></div>` : ''}
         <div class="f"><span>পেমেন্ট</span><b>${escapeHtml(data.paymentMethod)}</b></div>
         <div class="f"><span>গ্রহণকারী</span><b>${escapeHtml(data.receivedBy)}</b></div>
       </div>
@@ -137,7 +137,7 @@ export function buildInventorySaleReceiptHtml(data: InventorySaleReceiptData, lo
   const cut = `<div class="cut"><div class="line"></div>${SCISSORS}<span>এখান থেকে কাটুন</span><div class="line"></div></div>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8" /><link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;600;700;800&display=swap" rel="stylesheet" /><title>${escapeHtml(data.receiptNumber)}</title>
 <style>${css()}</style></head><body>
-<div class="page">${copyHtml(data, logo, COPIES[0])}${cut}${copyHtml(data, logo, COPIES[1])}</div>
+<div class="page">${copyHtml(data, logo, COPIES[0], false)}${cut}${copyHtml(data, logo, COPIES[1], true)}</div>
 ${autoPrint ? '<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},200)});</script>' : ''}
 </body></html>`;
 }

@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   query,
   serverTimestamp,
@@ -14,6 +15,8 @@ import { getCurrentActorLabel } from './actor';
 import { isDemoLoginEnabled, waitForAuthUser } from './auth';
 import { dhakaDateWithCurrentTime, dhakaToday, omitUndefined, toIsoString } from './utils';
 import type { LedgerAccount, LedgerAccountType, LedgerEntry, ReverseRequest } from '../types';
+import { FEE_DISCOUNT_ACCOUNT_ID, FEE_REVENUE_ACCOUNT_ID, recognitionLegs } from './feeRecognition';
+import { isLiquidityAccount } from './accountLabel';
 
 const ACCOUNTS_COLLECTION = 'ledgerAccounts';
 const ENTRIES_COLLECTION = 'ledgerEntries';
@@ -129,11 +132,21 @@ function withPettyCashOverdraft(accounts: LedgerAccount[]): LedgerAccount[] {
   );
 }
 
-export async function addAccount(input: { name: string; type: LedgerAccountType; openingBalance: number }): Promise<LedgerAccount> {
+export async function addAccount(input: {
+  name: string;
+  type: LedgerAccountType;
+  openingBalance: number;
+  accountNumber?: string;
+  bankName?: string;
+  statement?: LedgerAccount['statement'];
+}): Promise<LedgerAccount> {
   const account: LedgerAccount = {
     id: generateId('acc'),
-    name: input.name,
+    name: input.name.trim(),
     type: input.type,
+    accountNumber: input.accountNumber?.trim() || undefined,
+    bankName: input.bankName?.trim() || undefined,
+    statement: input.type === 'nominal' ? (input.statement ?? 'discount') : 'money',
     openingBalance: input.openingBalance,
     createdAt: new Date().toISOString(),
   };
@@ -371,7 +384,118 @@ export function computeBalance(account: LedgerAccount, entries: LedgerEntry[]): 
 }
 
 export function computeAllBalances(accounts: LedgerAccount[], entries: LedgerEntry[]): { account: LedgerAccount; balance: number }[] {
-  return accounts.map((account) => ({ account, balance: computeBalance(account, entries) }));
+  return accounts.filter(isLiquidityAccount).map((account) => ({ account, balance: computeBalance(account, entries) }));
+}
+
+const NOMINAL_ACCOUNTS: LedgerAccount[] = [
+  {
+    id: FEE_REVENUE_ACCOUNT_ID,
+    name: 'ফি আয়',
+    type: 'nominal',
+    statement: 'revenue',
+    accountNumber: 'REVENUE',
+    bankName: 'Revenue',
+    openingBalance: 0,
+    systemManaged: true,
+    createdAt: new Date(0).toISOString(),
+  },
+  {
+    id: FEE_DISCOUNT_ACCOUNT_ID,
+    name: 'ছাড়',
+    type: 'nominal',
+    statement: 'discount',
+    accountNumber: 'DISCOUNT',
+    bankName: 'ছাড়',
+    openingBalance: 0,
+    systemManaged: true,
+    createdAt: new Date(0).toISOString(),
+  },
+];
+
+/** Creates the revenue and discount books if they are not there yet. Does not change existing accounts. */
+export async function ensureStatementAccounts(): Promise<void> {
+  if (isDemoLoginEnabled) {
+    const accounts = readLocal<LedgerAccount[]>(LOCAL_ACCOUNTS_KEY, DEFAULT_ACCOUNTS);
+    const ids = new Set(accounts.map((account) => account.id));
+    const missing = NOMINAL_ACCOUNTS.filter((account) => !ids.has(account.id));
+    if (missing.length) writeLocal(LOCAL_ACCOUNTS_KEY, [...accounts, ...missing]);
+    return;
+  }
+  await waitForAuthUser();
+  for (const account of NOMINAL_ACCOUNTS) {
+    const ref = doc(db, ACCOUNTS_COLLECTION, account.id);
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      await setDoc(ref, omitUndefined({ ...account, createdAt: serverTimestamp() }));
+    }
+  }
+}
+
+/**
+ * Cash receives only the net. Gross is credited to fee revenue and the discount
+ * is debited to the chosen discount account. No discount means a single cash credit.
+ */
+export async function recordRecognizedFee(params: {
+  cashAccountId: string;
+  gross: number;
+  discount: number;
+  net: number;
+  discountAccountId?: string;
+  reference: string;
+  relatedId: string;
+  relatedType: 'admission' | 'invoice' | 'income';
+  date?: string;
+  note?: string;
+}): Promise<void> {
+  const legs = recognitionLegs(params);
+  const date = params.date ?? new Date().toISOString();
+  if (legs.net > 0) {
+    await recordCollection({
+      accountId: params.cashAccountId,
+      amount: legs.net,
+      reference: params.reference,
+      relatedId: params.relatedId,
+      relatedType: params.relatedType,
+      date,
+      note: params.note,
+    });
+  }
+  if (legs.discount <= 0) return;
+  await recordFeeDiscount({ ...params, date });
+}
+
+/** Gross revenue and the contra-revenue discount. Cash is posted separately so each fee line keeps its own account. */
+export async function recordFeeDiscount(params: {
+  gross: number;
+  discount: number;
+  net: number;
+  discountAccountId?: string;
+  reference: string;
+  relatedId: string;
+  date?: string;
+}): Promise<void> {
+  const legs = recognitionLegs(params);
+  if (legs.discount <= 0) return;
+  const date = params.date ?? new Date().toISOString();
+  await ensureStatementAccounts();
+  await addEntry({
+    accountId: FEE_REVENUE_ACCOUNT_ID,
+    type: 'credit',
+    amount: legs.gross,
+    reference: `Revenue — ${params.reference}`,
+    relatedType: 'revenue',
+    relatedId: params.relatedId,
+    date,
+  });
+  await addEntry({
+    accountId: params.discountAccountId || FEE_DISCOUNT_ACCOUNT_ID,
+    type: 'debit',
+    amount: legs.discount,
+    reference: `Discount — ${params.reference}`,
+    relatedType: 'discount',
+    relatedId: params.relatedId,
+    date,
+  });
 }
 
 function normalizeEntry(entry: LedgerEntry): LedgerEntry {

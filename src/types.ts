@@ -15,6 +15,8 @@ export interface Student {
   name: string;
   class: string;
   section?: string;
+  /** Day or morning. Missing on records taken before shift replaced section at admission. */
+  shift?: 'day' | 'morning';
   roll?: string;
   guardianName?: string;
   guardianContact: string;
@@ -38,6 +40,8 @@ export interface TuitionReduction {
   reason: string;
   reducedBy: string;
   reducedAt: string;
+  discountAccountId?: string;
+  reasonCode?: string;
 }
 
 export interface ParsedStudentRow {
@@ -103,6 +107,9 @@ export interface AdmissionDiscount {
   itemKey: FeeItemKey | 'overall';
   amount: number;
   reason: string;
+  /** Nominal account the discount is debited to. Missing on older concessions. */
+  accountId?: string;
+  reasonCode?: string;
 }
 
 export type ApprovalDepartment = 'accounts' | 'manager' | 'principal';
@@ -130,6 +137,8 @@ export interface Admission {
   gender?: string;
   classApplied: string;
   section?: string;
+  /** Day or morning. Older admissions keep section and have no shift. */
+  shift?: 'day' | 'morning';
   birthRegNo?: string;
   birthRegDocUrl?: string;
   birthRegDocName?: string;
@@ -307,8 +316,13 @@ export interface IncomeEntry {
   saleUnitPrice?: number;
   saleMovementId?: string;
   /** tuition / admission collections are approved by Manager unless this is a concession */
-  feeKind?: 'tuition' | 'admission' | 'other';
+  feeKind?: 'tuition' | 'admission' | 'other' | 'general';
   hasConcession?: boolean;
+  /** Gross fee when a discount was given. Cash `amount` stays the net. */
+  grossAmount?: number;
+  discountAmount?: number;
+  discountReason?: string;
+  discountAccountId?: string;
   /** Sale price was under the item's set price, so Principal / MP must approve */
   belowSetPrice?: boolean;
 }
@@ -395,12 +409,17 @@ export interface InventoryStockAlert {
 
 /* ---------------- Bank / MFS Ledger ---------------- */
 
-export type LedgerAccountType = 'cash' | 'bank' | 'mobile' | 'online';
+export type LedgerAccountType = 'cash' | 'bank' | 'mobile' | 'online' | 'nominal';
 
 export interface LedgerAccount {
   id: string;
   name: string;
   type: LedgerAccountType;
+  /** Shown as "Name - AccountNo, BankName". Missing on accounts created earlier. */
+  accountNumber?: string;
+  bankName?: string;
+  /** Nominal accounts are revenue or discount. They are not part of Net Liquidity. */
+  statement?: 'money' | 'revenue' | 'discount';
   openingBalance: number;
   createdAt: string;
   /** System-managed accounts cannot be deleted from UI */
@@ -417,7 +436,7 @@ export interface LedgerEntry {
   type: LedgerEntryType;
   amount: number;
   reference: string;
-  relatedType?: 'admission' | 'expense' | 'transfer' | 'invoice' | 'reversal' | 'income' | 'inventory';
+  relatedType?: 'admission' | 'expense' | 'transfer' | 'invoice' | 'reversal' | 'income' | 'inventory' | 'revenue' | 'discount';
   relatedId?: string;
   date: string;
   note?: string;
@@ -554,6 +573,18 @@ export interface AssetCategory {
   prefix: string;
   nextNumber: number;
   createdAt: string;
+  /** Display head (তথ্যপ্রযুক্তি, আসবাব…). Missing on older categories. */
+  headId?: string;
+  /** Set when this row is a sub-category of another category. */
+  parentId?: string;
+}
+
+export interface AssetSubCategory {
+  id: string;
+  headId: string;
+  name: string;
+  createdAt: string;
+  createdBy?: string;
 }
 
 export type AssetCondition = 'excellent' | 'good' | 'fair' | 'poor' | 'disposed';
@@ -567,6 +598,9 @@ export interface SchoolAsset {
   assetNumber: string;
   categoryId: string;
   categoryName: string;
+  subCategoryId?: string;
+  subCategoryName?: string;
+  headId?: string;
   name: string;
   description?: string;
   purchaseValue: number;
@@ -663,6 +697,7 @@ export interface StudentInvoice {
   studentName: string;
   className: string;
   section?: string;
+  shift?: 'day' | 'morning';
   guardianContact: string;
   billingMonth: string;
   academicYear: string;
@@ -688,10 +723,16 @@ export interface StudentInvoice {
   pendingPaymentAccountId?: string;
   pendingPaymentMethod?: PaymentMethod;
   pendingPaymentReference?: string;
+  pendingDiscountAmount?: number;
+  pendingDiscountReason?: string;
+  pendingDiscountAccountId?: string;
+  discountAmount?: number;
+  discountReason?: string;
+  discountAccountId?: string;
   paymentRequestedAt?: string;
   paymentRequestedBy?: string;
   createdBy?: string;
-  feeKind?: 'tuition' | 'admission' | 'other';
+  feeKind?: 'tuition' | 'admission' | 'other' | 'general';
   hasConcession?: boolean;
 }
 
@@ -788,6 +829,8 @@ export interface StaffMember {
   id: string;
   employeeId: string;
   track: StaffTrack;
+  /** শিক্ষক / স্টাফ / অফিস অ্যাডমিন. Missing on older staff — inferred from track and category. */
+  staffGroup?: 'teacher' | 'staff' | 'office_admin';
   category: string;
   designation: string;
   name: string;

@@ -29,8 +29,12 @@ const COPIES = [
   { en: 'OFFICE COPY', bn: 'অফিস কপি' },
 ];
 
-function copyHtml(data: AdmissionReceiptData, logo: string, label: { en: string; bn: string }): string {
+function copyHtml(data: AdmissionReceiptData, logo: string, label: { en: string; bn: string }, revealAccounts: boolean): string {
   const doc = admissionToDocument(data);
+  if (!revealAccounts) {
+    doc.info = doc.info.filter((row) => !/account/i.test(row.label));
+    doc.lineItems = doc.lineItems.map((item) => ({ ...item, label: item.label.split(' — ')[0] }));
+  }
   const info = doc.info
     .map(
       (r) => `<div class="f${r.label === 'Received In Account' ? ' wide' : ''}"><span>${escapeHtml(r.label)}</span><b>${escapeHtml(r.value || '—')}</b></div>`,
@@ -115,7 +119,7 @@ export function buildAdmissionDualReceiptHtml(data: AdmissionReceiptData, logoSr
   const cut = `<div class="cut"><div class="line"></div>${SCISSORS}<span>এখান থেকে কাটুন</span><div class="line"></div></div>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" /><title>${escapeHtml(data.receiptNumber)}</title>
 <style>${css()}</style></head><body>
-<div class="page">${copyHtml(data, logo, COPIES[0])}${cut}${copyHtml(data, logo, COPIES[1])}</div>
+<div class="page">${copyHtml(data, logo, COPIES[0], false)}${cut}${copyHtml(data, logo, COPIES[1], true)}</div>
 <script>${FIT_SCRIPT}
 function __ready(){__fit();window.__fitDone=true;${autoPrint ? '(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},150)});' : ''}}
 if(document.fonts&&document.fonts.ready){document.fonts.ready.then(function(){window.addEventListener('load',__ready);if(document.readyState==='complete')__ready();});}else{window.addEventListener('load',__ready);}

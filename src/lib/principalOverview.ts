@@ -107,7 +107,9 @@ export function moneyRows(data: PrincipalData, from: string, to: string): MoneyR
   const invoiceById = new Map(data.invoices.map((i) => [i.id, i]));
   const inRange = (d: string) => d.slice(0, 10) >= from && d.slice(0, 10) <= to;
 
-  const rows: MoneyRow[] = effectiveEntries(data.entries).filter((e) => inRange(e.date) && e.relatedType !== 'transfer').map((entry) => {
+  const live = effectiveEntries(data.entries);
+  const revenueIds = new Set(live.filter((e) => e.relatedType === 'revenue' && e.relatedId).map((e) => e.relatedId as string));
+  const rows: MoneyRow[] = live.filter((e) => inRange(e.date) && e.relatedType !== 'transfer' && !(e.type === 'credit' && e.relatedId && revenueIds.has(e.relatedId) && e.relatedType !== 'revenue')).map((entry) => {
     let category = 'Other';
     let enteredBy = '—';
     const rel = entry.relatedId;
@@ -122,6 +124,8 @@ export function moneyRows(data: PrincipalData, from: string, to: string): MoneyR
     } else if (entry.relatedType === 'transfer') category = 'Account Transfer';
     else if (entry.relatedType === 'reversal') category = 'Reversal';
     else if (entry.relatedType === 'inventory') category = 'Inventory';
+    else if (entry.relatedType === 'revenue') category = 'ফি আয়';
+    else if (entry.relatedType === 'discount') category = 'ছাড়';
     return {
       id: entry.id, date: entry.date.slice(0, 10), createdAt: entry.createdAt,
       kind: entry.type === 'credit' ? 'income' : 'expense', category,
@@ -175,7 +179,8 @@ export function enrollment(data: PrincipalData) {
   const active = data.students.filter((s) => s.status === 'Active');
   const byClass = new Map<string, number>();
   for (const s of active) {
-    const key = s.section ? `${s.class} – ${s.section}` : s.class;
+    const shift = s.shift === 'day' ? 'ডে শিফট' : s.shift === 'morning' ? 'মর্নিং শিফট' : '';
+    const key = shift ? `${s.class} · ${shift}` : s.section ? `${s.class} · ${s.section}` : s.class;
     byClass.set(key, (byClass.get(key) ?? 0) + 1);
   }
   return { count: active.length, byClass: [...byClass.entries()].map(([name, students]) => ({ name, students })) };

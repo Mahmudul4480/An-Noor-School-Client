@@ -66,10 +66,14 @@ service cloud.firestore {
     function docConcession(data) {
       return data.get('hasConcession', false) == true
         || data.get('totalDiscount', 0) > 0
+        || data.get('discountAmount', 0) > 0
+        || data.get('pendingDiscountAmount', 0) > 0
         || data.get('belowSetPrice', false) == true;
     }
     function isFeeDoc(data) {
-      return data.get('feeKind', '') == 'tuition' || data.get('feeKind', '') == 'admission';
+      return data.get('feeKind', '') == 'tuition'
+        || data.get('feeKind', '') == 'admission'
+        || data.get('feeKind', '') == 'other';
     }
     function managerFeeUpdate() {
       return isManager() && isFeeDoc(resource.data) && !docConcession(resource.data) && !docConcession(request.resource.data);
@@ -215,7 +219,7 @@ service cloud.firestore {
       allow create: if isPrincipal()
         || (isManager() && isFeeDoc(request.resource.data) && newVal('paymentApprovalStatus', '') != 'approved' && newVal('status', '') != 'paid')
         || (isAccounts() && newVal('paymentApprovalStatus', '') != 'approved' && newVal('status', '') != 'paid');
-      // Accounts may edit / request payment. Manager approves tuition and admission fees with no concession.
+      // Accounts may edit / request payment. Manager approves collection fees with no concession.
       allow update: if isPrincipal()
         || managerFeeUpdate()
         || (isAccounts()
@@ -443,6 +447,26 @@ service cloud.firestore {
     match /schoolSettings/{id} {
       allow read: if signedIn();
       allow write: if isPrincipal();
+    }
+
+    match /tuitionReductionRequests/{id} {
+      allow read: if canReadOffice();
+      allow create: if (isOffice() || isManager()) && request.resource.data.status == 'pending';
+      allow update: if isPrincipal();
+      allow delete: if false;
+    }
+
+    match /studentEnrollments/{id} {
+      allow read: if canReadOffice();
+      allow create: if isOffice() || isManager();
+      allow update: if isOffice() || isManager();
+      allow delete: if false;
+    }
+
+    match /assetSubCategories/{id} {
+      allow read: if canReadOffice();
+      allow create, update: if isPrincipal();
+      allow delete: if false;
     }
 
     // Everything else is denied by default.

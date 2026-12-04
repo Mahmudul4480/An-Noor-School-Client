@@ -20,7 +20,7 @@ interface InvoiceReceiptModalProps {
   onClose: () => void;
 }
 
-export function InvoiceReceiptModal({ invoice, account, guardianName, onClose }: InvoiceReceiptModalProps) {
+export function InvoiceReceiptModal({ invoice, account, guardianName, onClose, showAccount = false }: InvoiceReceiptModalProps & { showAccount?: boolean }) {
   const receipt = buildInvoiceReceipt(invoice, account, guardianName);
   const [pdfLoading, setPdfLoading] = useState(false);
 
@@ -121,10 +121,12 @@ export function InvoiceReceiptModal({ invoice, account, guardianName, onClose }:
                     <span className="block text-[10px] uppercase text-school-muted font-bold">Payment Method</span>
                     {receipt.paymentMethod}
                   </p>
+                  {showAccount && (
                   <p className="col-span-2">
                     <span className="block text-[10px] uppercase text-school-muted font-bold">Received In Account</span>
                     {receipt.accountName}
                   </p>
+                  )}
                 </div>
 
                 <div className="rounded-xl overflow-hidden border border-slate-100">

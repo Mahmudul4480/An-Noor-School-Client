@@ -1,14 +1,23 @@
 import type { Admission, ApprovalDepartment } from '../types';
 
-export type FeeKind = 'tuition' | 'admission' | 'other';
+export type FeeKind = 'tuition' | 'admission' | 'other' | 'general';
 export type ApproverScope = 'manager' | 'principal';
+
+/** School fee heads the Manager collects. Asset sales, inventory and other income stay `general`. */
+export function isCollectionFeeCategory(category?: string | null): boolean {
+  const value = (category ?? '').trim().toLowerCase();
+  if (!value) return false;
+  if (/asset sale|inventory|ইনভেন্টরি|other income/.test(value)) return false;
+  return /tuition|টিউশন|admission|ভর্তি|form|ফরম|sport|খেলা|develop|উন্নয়ন|welfare|কল্যাণ|event|programme|অনুষ্ঠান|picnic|excursion|ভ্রমণ|সফর|library|laboratory|ল্যাব|গ্রন্থাগার|exam|পরীক্ষা|digital|transport|পরিবহন|book|stationery|photocopy|extra|ফি|fee/.test(value);
+}
 
 export function feeKindForCategory(category?: string | null): FeeKind {
   const value = (category ?? '').trim().toLowerCase();
-  if (!value) return 'other';
+  if (!value) return 'general';
   if (value.includes('tuition') || value.includes('টিউশন')) return 'tuition';
   if (value.includes('admission') || value.includes('ভর্তি')) return 'admission';
-  return 'other';
+  if (isCollectionFeeCategory(value)) return 'other';
+  return 'general';
 }
 
 export function feeKindForLineKeys(keys: string[]): FeeKind {
@@ -35,7 +44,7 @@ export function admissionApprover(admission: Pick<Admission, 'totalDiscount' | '
 
 export function feeRecordApprover(input: { feeKind?: string | null; hasConcession?: boolean; belowSetPrice?: boolean }): ApproverScope {
   if (input.hasConcession || input.belowSetPrice) return 'principal';
-  if (input.feeKind === 'tuition' || input.feeKind === 'admission') return 'manager';
+  if (input.feeKind === 'tuition' || input.feeKind === 'admission' || input.feeKind === 'other') return 'manager';
   return 'principal';
 }
 
