@@ -4,7 +4,7 @@ import LoginPage from './LoginPage';
 import DashboardPage from './DashboardPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { SiteLayout } from './site/components/SiteLayout';
-import { adminOrigin, currentHostKind, isMarketingPath, publicOrigin } from './lib/hosts';
+import { currentHostKind, hostRedirect } from './lib/hosts';
 
 const HomePage = lazy(() => import('./site/pages/HomePage'));
 const AboutPage = lazy(() => import('./site/pages/AboutPage'));
@@ -40,22 +40,18 @@ function PortalTitles() {
 
 function HostGate() {
   const location = useLocation();
+  const kind = currentHostKind();
   useEffect(() => {
-    const kind = currentHostKind();
-    if (kind === 'open') return;
-    const role = localStorage.getItem('userRole');
-    if (kind === 'admin' && isMarketingPath(location.pathname)) {
-      window.location.replace(`${publicOrigin()}${location.pathname}`);
-      return;
-    }
-    if (kind === 'public' && location.pathname.startsWith('/dashboard') && role && role !== 'guardian') {
-      window.location.replace(`${adminOrigin()}/dashboard`);
-      return;
-    }
-    if (kind === 'admin' && location.pathname.startsWith('/dashboard') && role === 'guardian') {
-      window.location.replace(`${publicOrigin()}/dashboard`);
-    }
+    if (typeof window === 'undefined') return;
+    const target = hostRedirect(window.location.hostname, location.pathname, localStorage.getItem('userRole'), {
+      publicHost: import.meta.env?.VITE_PUBLIC_HOST,
+      adminHost: import.meta.env?.VITE_ADMIN_HOST,
+    });
+    if (target) window.location.replace(target);
   }, [location.pathname]);
+  if (kind === 'admin' && location.pathname === '/') {
+    return <Navigate to="/login" replace />;
+  }
   return null;
 }
 
@@ -66,7 +62,7 @@ function App() {
       <HostGate />
       <Routes>
         <Route element={<SiteLayout />}>
-          <Route path="/" element={<PublicPage><HomePage /></PublicPage>} />
+          <Route path="/" element={currentHostKind() === 'admin' ? <Navigate to="/login" replace /> : <PublicPage><HomePage /></PublicPage>} />
           <Route path="/about" element={<PublicPage><AboutPage /></PublicPage>} />
           <Route path="/academics" element={<PublicPage><AcademicsPage /></PublicPage>} />
           <Route path="/admission" element={<PublicPage><AdmissionPage /></PublicPage>} />

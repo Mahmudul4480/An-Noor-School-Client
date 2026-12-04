@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { admissionApprover, feeKindForCategory, feeRecordApprover } from '../src/lib/approvalRouting.ts';
-import { classifyHost, hostRedirect, loginHostMessage } from '../src/lib/hosts.ts';
+import { classifyHost, hostRedirect, loginHostMessage, passwordResetMode } from '../src/lib/hosts.ts';
 import { isBelowSetPrice } from '../src/lib/inventoryQuantity.ts';
 import { canClaimDevice, pruneDevices } from '../src/lib/sessionSlots.ts';
 import { isTeacherMobile, normalizeBdMobile, teacherAuthEmail } from '../src/lib/teacherLogin.ts';
@@ -30,6 +30,36 @@ describe('hosts', () => {
     assert.equal(hostRedirect('admin.annoorinternationalschool.com', '/dashboard', 'guardian', env), 'https://annoorinternationalschool.com/dashboard');
     assert.match(loginHostMessage('annoorinternationalschool.com', 'teacher', env) || '', /admin/);
     assert.equal(loginHostMessage('localhost', 'teacher', env), null);
+  });
+  it('keeps the admin host on the staff login, including case, port, and www', () => {
+    assert.equal(classifyHost('ADMIN.annoorinternationalschool.com:443', env), 'admin');
+    assert.equal(classifyHost('www.admin.annoorinternationalschool.com.', env), 'admin');
+    assert.equal(classifyHost('https://admin.annoorinternationalschool.com/login', env), 'admin');
+    assert.equal(classifyHost('www.annoorinternationalschool.com:443', env), 'public');
+    assert.equal(hostRedirect('admin.annoorinternationalschool.com', '/', null, env), null);
+    assert.equal(hostRedirect('ADMIN.annoorinternationalschool.com:443', '/login', null, env), null);
+    assert.equal(hostRedirect('www.admin.annoorinternationalschool.com', '/about', null, env), 'https://annoorinternationalschool.com/about');
+    assert.equal(hostRedirect('annoorinternationalschool.com', '/login', null, env), null);
+    assert.equal(hostRedirect('www.annoorinternationalschool.com', '/', 'guardian', env), null);
+  });
+  it('still treats the admin name as admin when the env value has a scheme or points at the public host', () => {
+    const messy = {
+      publicHost: 'https://www.annoorinternationalschool.com/',
+      adminHost: 'https://annoorinternationalschool.com',
+    };
+    assert.equal(classifyHost('admin.annoorinternationalschool.com', messy), 'admin');
+    assert.equal(classifyHost('annoorinternationalschool.com', messy), 'public');
+    assert.equal(classifyHost('www.annoorinternationalschool.com', messy), 'public');
+  });
+});
+
+describe('password reset', () => {
+  it('emails a reset for staff and sends guardians and teachers to the office', () => {
+    assert.equal(passwordResetMode('admin', 'staff'), 'email');
+    assert.equal(passwordResetMode('open', 'staff'), 'email');
+    assert.equal(passwordResetMode('admin', 'teacher'), 'office');
+    assert.equal(passwordResetMode('public', 'guardian'), 'office');
+    assert.equal(passwordResetMode('public', 'staff'), 'office');
   });
 });
 

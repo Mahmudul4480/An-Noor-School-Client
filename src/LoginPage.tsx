@@ -9,8 +9,16 @@ import {
   getFirebaseAuthErrorMessage,
   isDemoLoginEnabled,
 } from './lib/auth';
-import { currentHostKind } from './lib/hosts';
+import {
+  currentHostKind,
+  OFFICE_PASSWORD_MESSAGE,
+  passwordResetMode,
+  RESET_EMAIL_SENT_MESSAGE,
+} from './lib/hosts';
+import { isPublicContactEmail } from './lib/roles';
+import { sendLoginResetEmail } from './lib/provisionAuth';
 import { showToast } from './lib/toast';
+import { userErrorMessage } from './lib/errorMessages';
 
 const LoginPage = () => {
   const navigate = useNavigate();
@@ -27,6 +35,7 @@ const LoginPage = () => {
   const [entry, setEntry] = React.useState<'guardian' | 'staff' | 'teacher'>(hostKind === 'admin' ? 'staff' : 'guardian');
   const teacherEntry = entry === 'teacher';
   const showStaffChoices = hostKind === 'admin' || hostKind === 'open';
+  const mobileEntry = hostKind === 'public' || entry !== 'staff';
 
   const roles = [
     { id: 'guardian', label: 'Guardian', icon: <GraduationCap size={18} /> },
@@ -56,6 +65,32 @@ const LoginPage = () => {
       setError(message);
       setBadField(message.includes('পাসওয়ার্ড') || message.includes('password') ? 'password' : 'userId');
       showToast('error', 'লগইন হয়নি', message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgot = async () => {
+    if (passwordResetMode(hostKind, entry) === 'office') {
+      showToast('warning', 'স্কুলে যোগাযোগ করুন', OFFICE_PASSWORD_MESSAGE);
+      return;
+    }
+    const email = formData.userId.trim();
+    if (!email || !email.includes('@') || isPublicContactEmail(email)) {
+      setBadField('userId');
+      showToast('error', 'ইমেইল লিখুন', isPublicContactEmail(email)
+        ? 'info@ শুধু যোগাযোগের ঠিকানা। এই ইমেইলে পাসওয়ার্ড রিসেট নেই।'
+        : 'স্টাফ ইমেইল লিখুন। লাল দাগ দেওয়া ঘরটি ঠিক করুন।');
+      return;
+    }
+    setLoading(true);
+    try {
+      await sendLoginResetEmail(email);
+      setBadField('');
+      showToast('success', 'ইমেইল পাঠানো হয়েছে', RESET_EMAIL_SENT_MESSAGE);
+    } catch (err) {
+      setBadField('userId');
+      showToast('error', 'ইমেইল যায়নি', userErrorMessage(err, 'আবার চেষ্টা করুন।'));
     } finally {
       setLoading(false);
     }
@@ -92,10 +127,6 @@ const LoginPage = () => {
               </p>
             </div>
           </Link>
-          <h2 className="text-3xl font-black text-school-blue uppercase tracking-tight">
-            SaaS Management
-          </h2>
-          <p className="text-school-muted mt-2 font-medium">Unified portal for all stakeholders</p>
           <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest border">
             {isDemoLoginEnabled ? (
               <span className="text-emerald-700 bg-emerald-50 border-emerald-200 px-3 py-1 rounded-full">
@@ -155,11 +186,9 @@ const LoginPage = () => {
                   ? role === 'guardian'
                     ? 'Guardian ID / Email'
                     : 'Employee ID / Email'
-                  : teacherEntry
-                    ? 'মোবাইল নম্বর'
-                    : hostKind === 'public'
-                      ? 'অভিভাবকের মোবাইল'
-                      : 'স্টাফ ইমেইল'}
+                  : mobileEntry
+                    ? (hostKind === 'public' || entry === 'guardian' ? 'অভিভাবকের মোবাইল' : 'মোবাইল নম্বর')
+                    : 'স্টাফ ইমেইল'}
               </label>
               <div className="relative">
                 <input
@@ -169,9 +198,9 @@ const LoginPage = () => {
                       ? role === 'guardian'
                         ? 'e.g. ANS-GRD-001'
                         : 'e.g. EMP-101'
-                      : role === 'guardian'
+                      : mobileEntry
                         ? 'e.g. 01712345678'
-                        : 'you@example.com'
+                        : 'you@school.com'
                   }
                   className={`w-full px-5 py-4 bg-slate-50 border rounded-2xl focus:ring-2 focus:ring-school-blue outline-none transition-all pl-12 font-medium ${badField === 'userId' ? 'border-red-500 ring-2 ring-red-200' : 'border-school-border'}`}
                   value={formData.userId}
@@ -189,9 +218,14 @@ const LoginPage = () => {
                   Password
                 </label>
                 {!isDemoLoginEnabled && (
-                  <a href="#" className="text-xs font-bold text-school-gold hover:underline uppercase tracking-wider">
-                    Forgot?
-                  </a>
+                  <button
+                    type="button"
+                    onClick={() => { void handleForgot(); }}
+                    className="text-xs font-bold text-school-gold hover:underline"
+                    style={{ fontFamily: "'Anek Bangla', sans-serif" }}
+                  >
+                    পাসওয়ার্ড ভুলে গেছেন?
+                  </button>
                 )}
               </div>
               <div className="relative">
@@ -288,7 +322,7 @@ const LoginPage = () => {
         </div>
 
         <p className="text-center mt-8 text-slate-400 text-xs font-medium uppercase tracking-widest">
-          Powered by An-Noor SaaS Management
+          An-Noor International School
         </p>
       </motion.div>
     </div>

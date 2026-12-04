@@ -2,6 +2,7 @@ import { initializeApp, deleteApp } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, sendPasswordResetEmail, signOut } from 'firebase/auth';
 import { auth, firebaseConfig } from './firebase';
 import { isDemoLoginEnabled } from './auth';
+import { adminOrigin } from './hosts';
 
 export type LoginProvisionResult = {
   status: 'created' | 'already_exists' | 'demo';
@@ -51,7 +52,7 @@ export async function sendLoginResetEmail(email: string): Promise<void> {
   const loginEmail = email.trim().toLowerCase();
   if (!loginEmail.includes('@')) throw new Error('Valid email দিন।');
   if (isDemoLoginEnabled) return;
-  await sendPasswordResetEmail(auth, loginEmail);
+  await sendPasswordResetEmail(auth, loginEmail, { url: `${adminOrigin()}/login` });
 }
 
 /**
