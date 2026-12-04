@@ -38,12 +38,15 @@ import { LowStockAlertCard } from './LowStockAlertCard';
 import { fetchApprovalStats } from '../lib/approvals';
 import { getCurrentActorLabel } from '../lib/actor';
 import { ErrorBoundary } from './ErrorBoundary';
+import { ResultsOfficePanel } from './accounts/ResultsOfficePanel';
+import { useT } from '../i18n';
+import { formatLocaleNumber } from '../i18n/lang';
 import { PrincipalDetailModal, type DetailKind } from './principal/PrincipalDetailModal';
 import {
   assetSummary, enrollment, fetchPrincipalData, incomeExpense, localToday, netLiquidity, uncollectedDues, type PrincipalData,
 } from '../lib/principalOverview';
 
-const tk = (n: number) => `৳ ${Math.round(n).toLocaleString('en-IN')}`;
+const tk = (amount: number) => `৳ ${formatLocaleNumber(Math.round(amount))}`;
 const BAR_COLORS = ['#1E3A8A', '#FBBF24'];
 
 
@@ -54,6 +57,7 @@ export const PrincipalDashboard = () => (
 );
 
 const PrincipalDashboardInner = () => {
+  const { t } = useT();
   const [activeSubTab, setActiveSubTab] = React.useState('overview');
   const [attToday, setAttToday] = React.useState<{ present: number; total: number; classes: number } | null>(null);
   React.useEffect(() => {
@@ -105,16 +109,17 @@ const PrincipalDashboardInner = () => {
   }, [activeSubTab]);
 
   const tabs = [
-    { id: 'overview', label: 'Command Center', icon: <LayoutGrid size={16} /> },
-    { id: 'approvals', label: 'Approval Hub', icon: <Shield size={16} /> },
-    { id: 'access', label: 'স্টাফ অ্যাকাউন্ট', icon: <UserCheck size={16} /> },
-    { id: 'teachers', label: 'শিক্ষক অ্যাক্সেস', icon: <UserCheck size={16} /> },
-    { id: 'activity', label: 'কার্যক্রম লগ', icon: <ScrollText size={16} /> },
-    { id: 'staff', label: 'Staff Directory', icon: <Users size={16} /> },
-    { id: 'coordinators', label: 'Coordinators', icon: <School size={16} /> },
-    { id: 'guards', label: 'গার্ড ডিউটি', icon: <Shield size={16} /> },
-    { id: 'teaching', label: 'উপস্থিতি ও সিলেবাস', icon: <UserCheck size={16} /> },
-    { id: 'analytics', label: 'Oversight', icon: <TrendingUp size={16} /> },
+    { id: 'overview', label: t('principal.command'), icon: <LayoutGrid size={16} /> },
+    { id: 'approvals', label: t('principal.approvals'), icon: <Shield size={16} /> },
+    { id: 'results', label: t('principal.results'), icon: <Award size={16} /> },
+    { id: 'access', label: t('principal.staffAccounts'), icon: <UserCheck size={16} /> },
+    { id: 'teachers', label: t('principal.teacherAccess'), icon: <UserCheck size={16} /> },
+    { id: 'activity', label: t('principal.activity'), icon: <ScrollText size={16} /> },
+    { id: 'staff', label: t('principal.staff'), icon: <Users size={16} /> },
+    { id: 'coordinators', label: t('principal.coordinators'), icon: <School size={16} /> },
+    { id: 'guards', label: t('principal.guards'), icon: <Shield size={16} /> },
+    { id: 'teaching', label: t('principal.teaching'), icon: <UserCheck size={16} /> },
+    { id: 'analytics', label: t('principal.oversight'), icon: <TrendingUp size={16} /> },
   ].filter((tab) => (tab.id === 'access' ? showStaffAccounts : true) && (tab.id === 'activity' ? showActivity : true));
 
   return (
@@ -130,7 +135,7 @@ const PrincipalDashboardInner = () => {
           { key: 'dues' as const, label: 'আদায় বাকি (Uncollected Dues)', value: dues ? tk(dues.total) : '…', sub: dues ? `${dues.rows.length} জন ছাত্র/ছাত্রী` : '', icon: <AlertTriangle />, color: 'text-red-500', bg: 'bg-red-50' },
           { key: 'assets' as const, label: 'সম্পদ (Assets)', value: assets ? tk(assets.value) : '…', sub: assets ? `${assets.count} টি সক্রিয় সম্পদ` : '', icon: <BookOpen />, color: 'text-school-gold', bg: 'bg-amber-50' },
           { key: null, label: 'মোট ছাত্র/ছাত্রী (Enrollment)', value: enroll ? String(enroll.count) : '…', sub: 'Active students', icon: <Users />, color: 'text-school-blue', bg: 'bg-blue-50' },
-          { key: null, label: 'Staff KPI', value: 'এখনো ট্র্যাক হচ্ছে না', sub: '', icon: <Award />, color: 'text-slate-400', bg: 'bg-slate-50' },
+          { key: null, label: 'Staff KPI', value: t('principal.notTracked'), sub: '', icon: <Award />, color: 'text-slate-400', bg: 'bg-slate-50' },
           { key: null, label: 'আজকের উপস্থিতি (Attendance)', value: attToday ? (attToday.total ? `${attToday.present} / ${attToday.total}` : 'এখনো নেওয়া হয়নি') : '—', sub: attToday ? `${attToday.classes}টি ক্লাস • বিস্তারিত: উপস্থিতি ও সিলেবাস ট্যাব` : '', icon: <UserCheck />, color: 'text-emerald-500', bg: 'bg-emerald-50' },
         ].map((stat, idx) => {
           const clickable = canDrill && stat.key && !loading;
@@ -200,14 +205,14 @@ const PrincipalDashboardInner = () => {
                </h3>
                <div className="space-y-4">
                   {pendingCount === 0 ? (
-                    <p className="text-sm text-school-muted font-medium py-6 text-center">No pending approvals for Principal.</p>
+                    <p className="text-sm text-school-muted font-medium py-6 text-center">{t('principal.noApprovals')}</p>
                   ) : (
                     <button
                       type="button"
                       onClick={() => setActiveSubTab('approvals')}
                       className="w-full p-6 bg-amber-50 border border-amber-100 rounded-[2rem] text-left hover:bg-amber-100 transition-colors"
                     >
-                      <p className="text-sm font-black text-school-blue uppercase">{pendingCount} item(s) need your approval</p>
+                      <p className="text-sm font-black text-school-blue uppercase">{t('principal.needApproval', { count: pendingCount })}</p>
                       <p className="text-[10px] text-school-muted font-bold mt-1">Admission, expense, category — Accounts থেকে Principal approve</p>
                     </button>
                   )}
@@ -217,17 +222,17 @@ const PrincipalDashboardInner = () => {
                  onClick={() => setActiveSubTab('approvals')}
                  className="w-full mt-8 py-4 bg-slate-50 text-school-blue border border-slate-100 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-colors"
                >
-                 Open Approval Hub
+                 {t('principal.openApprovals')}
                </button>
             </div>
 
             <div className="bg-white rounded-[2.5rem] p-8 border border-school-border shadow-sm flex flex-col">
                <h3 className="text-xs font-black text-school-blue uppercase tracking-widest mb-8 flex items-center gap-2">
                  <TrendingUp size={16} className="text-school-gold" />
-                 ক্লাস অনুযায়ী ছাত্র/ছাত্রী (Enrollment by class)
+                 {t('principal.enrollmentByClass')}
                </h3>
                {!enroll || enroll.byClass.length === 0 ? (
-                 <p className="text-sm text-school-muted text-center py-10">{loading ? 'লোড হচ্ছে…' : 'No data'}</p>
+                 <p className="text-sm text-school-muted text-center py-10">{loading ? t('empty.loading') : t('principal.noData')}</p>
                ) : (
                <div className="flex-1 h-[250px]">
                  <ResponsiveContainer width="100%" height="100%">
@@ -246,6 +251,12 @@ const PrincipalDashboardInner = () => {
                </div>
                )}
             </div>
+          </motion.div>
+        )}
+
+        {activeSubTab === 'results' && (
+          <motion.div key="results" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <ResultsOfficePanel />
           </motion.div>
         )}
 
@@ -327,7 +338,7 @@ const PrincipalDashboardInner = () => {
                    {['Academic Index (ফলাফল)', 'Attendance Index (উপস্থিতি)', 'Staff KPI / Satisfaction'].map((label) => (
                      <div key={label} className="flex justify-between items-center p-4 bg-slate-50 rounded-2xl">
                         <span className="text-[10px] font-black text-school-blue uppercase tracking-widest">{label}</span>
-                        <span className="text-[10px] font-black text-slate-400">এখনো ট্র্যাক হচ্ছে না</span>
+                        <span className="text-[10px] font-black text-slate-400">{t('common.notTracked')}</span>
                      </div>
                    ))}
                 </div>

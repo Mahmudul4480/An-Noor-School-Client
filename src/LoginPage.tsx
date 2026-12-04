@@ -20,8 +20,11 @@ import { sendLoginResetEmail } from './lib/provisionAuth';
 import { webmailUrl } from './lib/webmail';
 import { showToast } from './lib/toast';
 import { userErrorMessage } from './lib/errorMessages';
+import { useT } from './i18n';
+import { LanguageToggle } from './components/common/LanguageToggle';
 
 const LoginPage = () => {
+  const { t } = useT();
   const navigate = useNavigate();
   const [role, setRole] = React.useState<UserRole>('guardian');
   const [formData, setFormData] = React.useState({
@@ -100,6 +103,7 @@ const LoginPage = () => {
 
   return (
     <div className="min-h-screen bg-school-light-gray flex items-center justify-center p-4">
+      <div className="fixed top-4 right-4 z-20"><LanguageToggle /></div>
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -125,7 +129,7 @@ const LoginPage = () => {
                 An-Noor
               </h1>
               <p className="text-[12px] text-school-muted font-black uppercase tracking-widest mt-1">
-                International School System
+                {t('login.title')}
               </p>
             </div>
           </Link>
@@ -146,8 +150,8 @@ const LoginPage = () => {
           {showStaffChoices && (
             <div className="grid grid-cols-2 gap-3 mb-6" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>
               {([
-                ['erp', 'ERP লগইন'],
-                ['mail', 'ওয়েবমেইল'],
+                ['erp', t('login.erp')],
+                ['mail', t('login.mail')],
               ] as const).map(([id, label]) => (
                 <button
                   key={id}
@@ -197,8 +201,8 @@ const LoginPage = () => {
           {showStaffChoices && !isDemoLoginEnabled && (
             <div className="grid grid-cols-2 gap-3 mb-6" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>
               {([
-                ['staff', 'স্টাফ ইমেইল'],
-                ['teacher', 'শিক্ষক মোবাইল'],
+                ['staff', t('login.staffEmail')],
+                ['teacher', t('login.teacherMobile')],
               ] as const).map(([id, label]) => (
                 <button
                   key={id}
@@ -220,8 +224,8 @@ const LoginPage = () => {
                     ? 'Guardian ID / Email'
                     : 'Employee ID / Email'
                   : mobileEntry
-                    ? (hostKind === 'public' || entry === 'guardian' ? 'অভিভাবকের মোবাইল' : 'মোবাইল নম্বর')
-                    : 'স্টাফ ইমেইল'}
+                    ? (hostKind === 'public' || entry === 'guardian' ? t('login.guardianMobile') : t('login.mobile'))
+                    : t('login.staffEmail')}
               </label>
               <div className="relative">
                 <input
@@ -248,7 +252,7 @@ const LoginPage = () => {
             <div>
               <div className="flex justify-between mb-2">
                 <label className="block text-xs font-black text-school-blue uppercase tracking-widest">
-                  Password
+                  {t('field.password')}
                 </label>
                 {!isDemoLoginEnabled && (
                   <button
@@ -257,7 +261,7 @@ const LoginPage = () => {
                     className="text-xs font-bold text-school-gold hover:underline"
                     style={{ fontFamily: "'Anek Bangla', sans-serif" }}
                   >
-                    পাসওয়ার্ড ভুলে গেছেন?
+                    {t('action.forgot')}
                   </button>
                 )}
               </div>
@@ -298,14 +302,14 @@ const LoginPage = () => {
               className="w-full py-4 bg-school-gold text-school-blue rounded-2xl font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-school-blue hover:text-white transition-all shadow-lg shadow-black/10 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (
-                'Signing in...'
+                t('action.signingIn')
               ) : isDemoLoginEnabled ? (
                 <>
                   Log In as <span className="underline">{role}</span> <ArrowRight size={20} />
                 </>
               ) : (
                 <>
-                  Log In <ArrowRight size={20} />
+                  {t('action.signIn')} <ArrowRight size={20} />
                 </>
               )}
             </motion.button>

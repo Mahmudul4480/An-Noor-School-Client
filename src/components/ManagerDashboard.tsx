@@ -7,17 +7,19 @@ import { getCurrentActorLabel } from '../lib/actor';
 import { showToast } from '../lib/toast';
 import { userErrorMessage } from '../lib/errorMessages';
 import { StaffCategoryBoard } from './staff/StaffCategoryBoard';
+import { useT } from '../i18n';
 
 const bn = { fontFamily: "'Anek Bangla', sans-serif" };
 
 export function ManagerDashboard() {
+  const { t } = useT();
   const [tab, setTab] = React.useState<'approvals' | 'teacher' | 'staff'>('approvals');
   return (
     <div className="p-6 space-y-6" style={bn}>
       <div className="flex gap-2">
-        <button type="button" data-readonly-allow onClick={() => setTab('approvals')} className={`px-4 py-2 rounded-xl text-xs font-black ${tab === 'approvals' ? 'bg-school-blue text-white' : 'bg-white border'}`}>অনুমোদন</button>
-        <button type="button" data-readonly-allow onClick={() => setTab('teacher')} className={`px-4 py-2 rounded-xl text-xs font-black ${tab === 'teacher' ? 'bg-school-blue text-white' : 'bg-white border'}`}>শিক্ষক অ্যাকাউন্ট</button>
-        <button type="button" data-readonly-allow onClick={() => setTab('staff')} className={`px-4 py-2 rounded-xl text-xs font-black ${tab === 'staff' ? 'bg-school-blue text-white' : 'bg-white border'}`}>স্টাফ বিভাগ</button>
+        <button type="button" data-readonly-allow onClick={() => setTab('approvals')} className={`px-4 py-2 rounded-xl text-xs font-black ${tab === 'approvals' ? 'bg-school-blue text-white' : 'bg-white border'}`}>{t('manager.approvals')}</button>
+        <button type="button" data-readonly-allow onClick={() => setTab('teacher')} className={`px-4 py-2 rounded-xl text-xs font-black ${tab === 'teacher' ? 'bg-school-blue text-white' : 'bg-white border'}`}>{t('manager.teacherAccount')}</button>
+        <button type="button" data-readonly-allow onClick={() => setTab('staff')} className={`px-4 py-2 rounded-xl text-xs font-black ${tab === 'staff' ? 'bg-school-blue text-white' : 'bg-white border'}`}>{t('manager.staff')}</button>
       </div>
       {tab === 'approvals' ? (
         <ApprovalsPanel viewerDepartment="manager" actorName={getCurrentActorLabel('Manager')} />

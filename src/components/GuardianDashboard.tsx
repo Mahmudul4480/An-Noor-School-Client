@@ -19,11 +19,15 @@ import { fetchAccounts } from '../lib/ledger';
 import { initiateOnlinePayment, isPaymentGatewayConfigured, simulateOnlinePayment } from '../lib/payments';
 import { InvoiceReceiptModal } from './InvoiceReceiptModal';
 import { GuardianAttendance } from './guardian/GuardianAttendance';
+import { GuardianResultCards } from './guardian/GuardianResultCards';
+import { useT } from '../i18n';
+import { formatLocaleNumber } from '../i18n/lang';
 import type { LedgerAccount, Student, StudentInvoice } from '../types';
 
 export const DEFAULT_PREVIEW_STUDENT_ID = 'ANS-2026-001';
 
 export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boolean }) => {
+  const { t } = useT();
   const [previewId, setPreviewId] = React.useState(() => localStorage.getItem('adminPreviewStudentId') || DEFAULT_PREVIEW_STUDENT_ID);
   const [previewInput, setPreviewInput] = React.useState(previewId);
   const [previewError, setPreviewError] = React.useState('');
@@ -153,8 +157,8 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
       {previewMode && (
         <form onSubmit={submitPreview} className="bg-slate-900 text-white rounded-[2rem] p-5 flex flex-col md:flex-row md:items-center gap-4" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>
           <div className="flex-1">
-            <p className="text-sm font-black text-school-gold">অভিভাবক ড্যাশবোর্ড প্রিভিউ (শুধু দেখার জন্য)</p>
-            <p className="text-xs text-white/70 mt-1">এখানে কিছু বদলানো বা পেমেন্ট করা যাবে না। যে ছাত্রের অভিভাবক ড্যাশবোর্ড দেখতে চান, তার আইডি দিন।</p>
+            <p className="text-sm font-black text-school-gold">{t('guardian.previewTitle')}</p>
+            <p className="text-xs text-white/70 mt-1">{t('guardian.previewHint')}</p>
           </div>
           <input
             value={previewInput}
@@ -163,23 +167,23 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
             aria-invalid={!!previewError}
             className={cn("px-4 py-2.5 rounded-xl text-school-blue font-bold text-sm w-full md:w-56 outline-none border-2", previewError ? "border-red-500 bg-red-50" : "border-transparent")}
           />
-          <button type="submit" className="px-5 py-2.5 bg-school-gold text-school-blue rounded-xl font-black text-sm">দেখুন</button>
+          <button type="submit" className="px-5 py-2.5 bg-school-gold text-school-blue rounded-xl font-black text-sm">{t('action.view')}</button>
         </form>
       )}
       {previewMode && previewError && (
         <div role="alert" className="fixed top-6 right-6 z-50 max-w-sm bg-red-600 text-white rounded-2xl shadow-2xl p-4 text-sm font-bold" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>
           {previewError}
-          <button type="button" onClick={() => setPreviewError('')} className="block mt-2 text-xs underline">ঠিক আছে</button>
+          <button type="button" onClick={() => setPreviewError('')} className="block mt-2 text-xs underline">{t('action.ok')}</button>
         </div>
       )}
       {loading ? (
         <div className="py-20 text-center">
           <Loader2 size={32} className="animate-spin mx-auto text-school-blue mb-4" />
-          <p className="text-xs font-black text-school-muted uppercase tracking-widest">Loading student profile...</p>
+          <p className="text-xs font-black text-school-muted uppercase tracking-widest">{t('guardian.loading')}</p>
         </div>
       ) : !student ? (
         <div className="py-20 text-center bg-white rounded-[2.5rem] border border-school-border">
-          <p className="text-sm font-bold text-school-muted">{previewMode ? 'এই আইডির কোনো ছাত্র/ছাত্রী পাওয়া যায়নি।' : 'No student linked to this guardian account yet.'}</p>
+          <p className="text-sm font-bold text-school-muted">{previewMode ? t('guardian.notFound') : t('guardian.noneLinked')}</p>
           <p className="text-[10px] text-school-muted mt-2">Admission approve হলে ID card এখানে দেখা যাবে।</p>
         </div>
       ) : (
@@ -218,13 +222,13 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
               <h2 className="text-xl font-black uppercase tracking-tight mb-2 leading-tight">{student.name}</h2>
               <div className="space-y-1 text-[10px] opacity-80 font-black uppercase tracking-widest">
                 <p className="bg-white/10 py-1 px-3 rounded-full mb-1">ID: <span className="text-school-gold">{student.studentId}</span></p>
-                <p>{student.class}{student.shift === 'day' ? ' • ডে শিফট' : student.shift === 'morning' ? ' • মর্নিং শিফট' : student.section ? ` • ${student.section}` : ''}</p>
+                <p>{student.class}{student.shift === 'day' ? ` • ${t('guardian.shiftDay')}` : student.shift === 'morning' ? ` • ${t('guardian.shiftMorning')}` : student.section ? ` • ${student.section}` : ''}</p>
                 {student.roll && <p>Roll No: {student.roll}</p>}
               </div>
               
               {student.idCardIssuedAt && (
                 <div className="mt-4 p-3 bg-white/10 rounded-xl text-[9px] font-black uppercase tracking-widest flex items-center gap-2">
-                  <IdIcon size={14} className="text-school-gold" /> ID Card Issued
+                  <IdIcon size={14} className="text-school-gold" /> {t('guardian.idIssued')}
                 </div>
               )}
 
@@ -235,7 +239,7 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
           <div className="bg-white rounded-[2.5rem] p-8 border border-school-border shadow-sm">
             <h3 className="text-xs font-black text-school-blue uppercase tracking-widest mb-6 flex items-center gap-2">
               <BarChart3 size={16} className="text-school-gold" />
-              Monthly Performance
+              {t('guardian.performance')}
             </h3>
             <div className="space-y-5">
               {analysis.map((item, idx) => (
@@ -267,12 +271,13 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
         {/* Center Column: Daily Updates & Fees */}
         <div className="lg:col-span-2 space-y-6">
           <GuardianAttendance studentId={student?.studentId} studentName={student?.name} />
+          <GuardianResultCards studentId={student?.studentId} />
           {/* 3. Daily Updates Feed */}
           <div className="bg-white rounded-[2.5rem] p-8 border border-school-border shadow-sm flex flex-col h-[500px]">
             <div className="flex items-center justify-between mb-8">
               <h3 className="text-xs font-black text-school-blue uppercase tracking-widest flex items-center gap-2">
                 <BookOpen size={16} className="text-school-gold" />
-                Daily Activity Feed
+                {t('guardian.activity')}
               </h3>
               <span className="text-[10px] font-black bg-slate-50 text-school-muted px-4 py-1.5 rounded-full uppercase tracking-tighter shadow-inner">26 Apr, 2024</span>
             </div>
@@ -307,7 +312,7 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
           <div className="bg-white rounded-[2.5rem] p-8 border border-school-border shadow-sm">
             <h3 className="text-xs font-black text-school-blue uppercase tracking-widest mb-6 flex items-center gap-2">
               <CreditCard size={16} className="text-school-gold" />
-              Detailed Dues & Payments
+              {t('guardian.fees')}
             </h3>
             {payMessage && (
               <div className="mb-4 p-4 bg-blue-50 border border-blue-100 rounded-2xl text-xs font-bold text-school-blue">{payMessage}</div>
@@ -316,18 +321,18 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
               <table className="w-full text-left text-[11px]">
                 <thead>
                   <tr className="text-school-muted font-black border-b border-school-border uppercase tracking-widest">
-                    <th className="pb-4">Invoice</th>
-                    <th className="pb-4">Description</th>
-                    <th className="pb-4">Amount</th>
-                    <th className="pb-4">Status</th>
-                    <th className="pb-4 text-right">Action</th>
+                    <th className="pb-4">{t('field.invoice')}</th>
+                    <th className="pb-4">{t('field.description')}</th>
+                    <th className="pb-4">{t('field.amount')}</th>
+                    <th className="pb-4">{t('field.status')}</th>
+                    <th className="pb-4 text-right">{t('field.action')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
                   {invoices.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-10 text-center text-school-muted font-medium">
-                        No invoices yet. Monthly tuition auto-generate হলে এখানে দেখাবে।
+                        {t('empty.noInvoices')}
                       </td>
                     </tr>
                   ) : (
@@ -335,7 +340,7 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
                     <tr key={invoice.id} className="group hover:bg-slate-50 transition-colors">
                       <td className="py-5 font-black text-school-gold uppercase">{invoice.invoiceNumber}</td>
                       <td className="py-5 text-slate-500 font-medium">{invoice.lineItems.map((item) => item.label).join(', ')}</td>
-                      <td className="py-5 font-black text-school-blue">৳ {invoice.totalAmount.toLocaleString('en-BD')}</td>
+                      <td className="py-5 font-black text-school-blue">৳ {formatLocaleNumber(invoice.totalAmount)}</td>
                       <td className="py-5">
                         <span className={cn(
                           "px-3 py-1.5 rounded-xl font-black uppercase text-[8px] tracking-widest shadow-sm",
@@ -346,7 +351,7 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
                       </td>
                       <td className="py-5 text-right">
                         {invoice.status !== 'paid' && invoice.status !== 'cancelled' && previewMode ? (
-                          <span className="text-[10px] font-bold text-school-muted">বকেয়া (প্রিভিউ)</span>
+                          <span className="text-[10px] font-bold text-school-muted">{t('guardian.payPreview')}</span>
                         ) : invoice.status !== 'paid' && invoice.status !== 'cancelled' ? (
                           <motion.button 
                             whileHover={{ scale: 1.05 }}
@@ -355,7 +360,7 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
                             onClick={() => handlePayNow(invoice)}
                             className="px-5 py-2.5 bg-school-gold text-school-blue rounded-xl text-[9px] font-black uppercase tracking-widest shadow-xl shadow-amber-500/20 hover:bg-school-blue hover:text-white transition-all disabled:opacity-60"
                           >
-                            {payingId === invoice.id ? 'Processing...' : 'Pay Now'}
+                            {payingId === invoice.id ? t('guardian.processing') : t('action.payNow')}
                           </motion.button>
                         ) : (
                           <button
@@ -363,7 +368,7 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
                             onClick={() => setReceiptInvoice(invoice)}
                             className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-50 text-emerald-700 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-emerald-100"
                           >
-                            <FileText size={14} /> Download Receipt
+                            <FileText size={14} /> {t('action.downloadReceipt')}
                           </button>
                         )}
                       </td>
@@ -382,7 +387,7 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
           <div className="bg-white rounded-[2.5rem] p-8 border border-school-border shadow-sm">
             <h3 className="text-xs font-black text-school-blue uppercase tracking-widest mb-8 flex items-center gap-2">
               <Bell size={16} className="text-school-gold" />
-              Office Alerts
+              {t('guardian.alerts')}
             </h3>
             <div className="space-y-5">
               {notifications.map((n, idx) => (

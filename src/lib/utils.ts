@@ -1,5 +1,6 @@
 import { ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { formatLocaleNumber, localizeDigits } from '../i18n/lang';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -47,7 +48,7 @@ export function toIsoString(value: unknown, fallback = new Date().toISOString())
 
 /** Signed money: negatives render as `-৳ 1,200` so overdrawn petty cash is obvious. */
 export function formatSignedBdt(amount: number): string {
-  const abs = Math.abs(Number(amount) || 0).toLocaleString('en-BD');
+  const abs = formatLocaleNumber(Math.abs(Number(amount) || 0));
   return amount < 0 ? `-৳ ${abs}` : `৳ ${abs}`;
 }
 
@@ -84,9 +85,9 @@ export function formatDateTime(value?: unknown, opts: { fallbackDate?: string } 
   const date = hasTime ? new Date(source) : new Date(`${source.slice(0, 10)}T00:00:00+06:00`);
   if (Number.isNaN(date.getTime())) return source;
   const day = date.toLocaleDateString('en-GB', { timeZone: DHAKA_TZ, day: '2-digit', month: 'short', year: 'numeric' });
-  if (!hasTime) return day;
+  if (!hasTime) return localizeDigits(day);
   const time = date.toLocaleTimeString('en-US', { timeZone: DHAKA_TZ, hour: 'numeric', minute: '2-digit', hour12: true });
-  return `${day}, ${time}`;
+  return localizeDigits(`${day}, ${time}`);
 }
 
 /** Entry date (business date) + time it was entered, e.g. "29 Oct 2026, 12:09 PM". */

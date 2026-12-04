@@ -22,6 +22,7 @@ import {
   TrendingUp,
   Boxes,
   Briefcase,
+  GraduationCap,
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { cn, formatSignedBdt } from '../lib/utils';
@@ -39,6 +40,8 @@ import { InventoryPanel } from './accounts/InventoryPanel';
 import { ApprovalsPanel } from './accounts/ApprovalsPanel';
 import { TuitionReductionPanel } from './accounts/TuitionReductionPanel';
 import { ReEnrollmentPanel } from './accounts/ReEnrollmentPanel';
+import { ResultsOfficePanel } from './accounts/ResultsOfficePanel';
+import { useT } from '../i18n';
 import { StaffHrPanel } from './staff/StaffHrPanel';
 import { getFinancialOverview } from '../lib/reports';
 import type { FinancialOverview } from '../types';
@@ -55,6 +58,7 @@ export const AccountsDashboard = ({
 }: {
   activeSection?: string;
 }) => {
+  const { t } = useT();
   const [activeSubTab, setActiveSubTab] = React.useState(activeSection);
   const [overview, setOverview] = React.useState<FinancialOverview | null>(null);
   const [overviewLoading, setOverviewLoading] = React.useState(true);
@@ -99,22 +103,23 @@ export const AccountsDashboard = ({
   const chartData = overview?.monthlyFlow ?? [];
 
   const tabs = [
-    { id: 'overview', label: 'Financials', icon: <PieChart size={16} /> },
-    { id: 'students', label: 'Student Management', icon: <Users size={16} /> },
-    { id: 'hr', label: 'Staff & Teachers', icon: <Briefcase size={16} /> },
-    { id: 'admissions', label: 'Admissions', icon: <ClipboardCheck size={16} /> },
-    { id: 'tuition-cut', label: 'টিউশন ফি কমানো', icon: <Tags size={16} /> },
-    { id: 'reenrollment', label: 'পুনঃভর্তি', icon: <Users size={16} /> },
-    { id: 'billing', label: 'Invoicing', icon: <FileText size={16} /> },
-    { id: 'income', label: 'Income', icon: <TrendingUp size={16} /> },
-    { id: 'expenses', label: 'Expenses', icon: <Receipt size={16} /> },
-    { id: 'inventory', label: 'Inventory', icon: <Boxes size={16} /> },
-    { id: 'ledger', label: 'Bank & MFS Ledger', icon: <Landmark size={16} /> },
-    { id: 'assets', label: 'Asset Registry', icon: <Building2 size={16} /> },
-    { id: 'report', label: 'Director Report', icon: <FileBarChart size={16} /> },
-    { id: 'dayclose', label: 'Day Close', icon: <Lock size={16} /> },
-    { id: 'categories', label: 'Categories', icon: <Tags size={16} /> },
-    { id: 'approvals', label: 'Approvals', icon: <ShieldCheck size={16} /> },
+    { id: 'overview', label: t('nav.financials'), icon: <PieChart size={16} /> },
+    { id: 'students', label: t('nav.students'), icon: <Users size={16} /> },
+    { id: 'hr', label: t('nav.hr'), icon: <Briefcase size={16} /> },
+    { id: 'admissions', label: t('nav.admissions'), icon: <ClipboardCheck size={16} /> },
+    { id: 'tuition-cut', label: t('nav.tuitionReduction'), icon: <Tags size={16} /> },
+    { id: 'reenrollment', label: t('nav.reenrollment'), icon: <Users size={16} /> },
+    { id: 'results', label: t('nav.results'), icon: <GraduationCap size={16} /> },
+    { id: 'billing', label: t('nav.invoicing'), icon: <FileText size={16} /> },
+    { id: 'income', label: t('nav.income'), icon: <TrendingUp size={16} /> },
+    { id: 'expenses', label: t('nav.expenses'), icon: <Receipt size={16} /> },
+    { id: 'inventory', label: t('nav.inventory'), icon: <Boxes size={16} /> },
+    { id: 'ledger', label: t('nav.ledger'), icon: <Landmark size={16} /> },
+    { id: 'assets', label: t('nav.assets'), icon: <Building2 size={16} /> },
+    { id: 'report', label: t('nav.directorReport'), icon: <FileBarChart size={16} /> },
+    { id: 'dayclose', label: t('nav.dayClose'), icon: <Lock size={16} /> },
+    { id: 'categories', label: t('nav.categories'), icon: <Tags size={16} /> },
+    { id: 'approvals', label: t('nav.approvals'), icon: <ShieldCheck size={16} /> },
   ];
 
   return (
@@ -184,11 +189,11 @@ export const AccountsDashboard = ({
                 </div>
                 {overviewLoading ? (
                   <div className="h-[85%] flex items-center justify-center text-xs font-bold text-school-muted uppercase tracking-widest">
-                    Loading financial data...
+                    {t('empty.loading')}
                   </div>
                 ) : chartData.length === 0 ? (
                   <div className="h-[85%] flex items-center justify-center text-xs font-bold text-school-muted uppercase tracking-widest">
-                    No transaction data yet
+                    {t('empty.none')}
                   </div>
                 ) : (
                   <ResponsiveContainer width="100%" height="85%">
@@ -296,6 +301,12 @@ export const AccountsDashboard = ({
         {activeSubTab === 'reenrollment' && (
           <motion.div key="reenrollment" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <ReEnrollmentPanel />
+          </motion.div>
+        )}
+
+        {activeSubTab === 'results' && (
+          <motion.div key="results" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <ResultsOfficePanel />
           </motion.div>
         )}
 

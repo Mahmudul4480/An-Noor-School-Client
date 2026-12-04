@@ -8,7 +8,7 @@ export type UserRole =
   | 'director'
   | 'super_admin';
 
-export type StudentStatus = 'Active' | 'Setup Needed' | 'Inactive';
+export type StudentStatus = 'Active' | 'Setup Needed' | 'Inactive' | 'left';
 
 export interface Student {
   studentId: string;

@@ -1,3 +1,5 @@
+import { readLang } from '../i18n/lang';
+
 export interface FriendlyError {
   bn: string;
   en: string;
@@ -41,7 +43,7 @@ export function toFriendlyError(error: unknown): FriendlyError {
 
 export function friendlyErrorText(error: unknown): string {
   const f = toFriendlyError(error);
-  return `${f.bn}\n${f.en}`;
+  return readLang() === 'en' ? f.en : f.bn;
 }
 
 /**
