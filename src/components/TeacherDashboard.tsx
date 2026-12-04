@@ -12,6 +12,10 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { MyStudentsPanel } from './teacher/MyStudentsPanel';
 import { AttendancePanel } from './teacher/AttendancePanel';
 import { CurriculumPanel } from './teacher/CurriculumPanel';
+import { ResultsPanel } from './teacher/ResultsPanel';
+import { NoticesPanel } from './teacher/NoticesPanel';
+import { CoordinatorOverview } from './teacher/CoordinatorOverview';
+import { tasksForDuties, tabsForDuties } from '../lib/teacherTasks';
 import type { CoordinatorEvaluation, DutyAssignment, StaffMember } from '../types';
 
 type Student = RosterEntry;
@@ -22,8 +26,6 @@ const NOT_TRACKED = 'এখনো ট্র্যাক হচ্ছে না';
 
 const NOT_TRACKED_ITEMS = [
   'আজকের ক্লাস রুটিন / সময়সূচি',
-  'পরীক্ষার ফলাফল / ক্লাস পারফরম্যান্স',
-  'নোটিশ ও ইভেন্ট',
   'ছুটির আবেদন (Leave)',
   'রিপোর্ট (Behaviour / Term)',
 ];
@@ -141,16 +143,22 @@ function TeacherDashboardInner({ activeTab, onTabChange }: { activeTab?: string;
   const allDuties = staff?.duties ?? [];
   const activeCount = allDuties.filter((d) => d.status === 'active').length;
   const pendingCount = allDuties.filter((d) => d.status === 'pending').length;
+  const tasks = tasksForDuties(allDuties);
+  const allowedTabs = new Set(tabsForDuties(allDuties));
+  const resultRows = rows.filter((row) => row.kinds.some((kind) => ['ক্লাস টিচার', 'বিষয় শিক্ষক', 'পরীক্ষা কমিটি', 'Class Teacher', 'Subject Teacher'].includes(kind)));
+  const noticeRows = rows.filter((row) => row.kinds.some((kind) => kind === 'ক্লাস টিচার' || kind === 'Class Teacher'));
 
   const tabs = [
     { id: 'overview', label: 'সারসংক্ষেপ', icon: <Calendar size={16} /> },
     { id: 'students', label: 'আমার ছাত্র', icon: <Users size={16} /> },
     { id: 'attendance', label: 'উপস্থিতি', icon: <CheckSquare size={16} /> },
+    { id: 'results', label: 'ফলাফল', icon: <BookOpen size={16} /> },
+    { id: 'notices', label: 'নোটিশ', icon: <MessageSquare size={16} /> },
     { id: 'curriculum', label: 'সিলেবাস / কারিকুলাম', icon: <BookMarked size={16} /> },
     { id: 'duties', label: 'আমার দায়িত্ব', icon: <ClipboardList size={16} /> },
     { id: 'feedback', label: 'কো-অর্ডিনেটর মূল্যায়ন', icon: <MessageSquare size={16} /> },
-    ...(isCoordinator ? [{ id: 'coordinator', label: 'Coordinator Hub', icon: <School size={16} /> }] : []),
-  ];
+    ...(isCoordinator ? [{ id: 'coordinator', label: 'কোঅর্ডিনেটর', icon: <School size={16} /> }] : []),
+  ].filter((item) => allowedTabs.has(item.id) || (item.id === 'coordinator' && isCoordinator));
 
   if (loading) return <p className="p-10 text-center text-sm text-school-muted">লোড হচ্ছে…</p>;
   if (error) return <p className="p-10 text-center text-sm text-red-500">ডাটা লোড করা যায়নি: {error}</p>;
@@ -206,12 +214,29 @@ function TeacherDashboardInner({ activeTab, onTabChange }: { activeTab?: string;
               </div>
             )}
           </div>
+          <div className={card}>
+            <h3 className={h}>আজকের কাজ</h3>
+            {tasks.length === 0 ? (
+              <p className="text-sm text-school-muted text-center py-6">এখনো কোনো দায়িত্ব ট্যাগ নেই।</p>
+            ) : (
+              <div className="space-y-2">
+                {tasks.map((task) => (
+                  <button key={task.id} type="button" onClick={() => setTab(task.tab)} className="w-full flex items-center justify-between gap-3 p-3 bg-slate-50 rounded-xl text-left">
+                    <span className="text-[12px] font-black text-school-blue">{task.label}</span>
+                    <span className="text-[11px] font-bold text-school-muted">{task.scope}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <NotTracked />
         </div>
       )}
 
       {tab === 'students' && <ErrorBoundary><MyStudentsPanel rows={rows} /></ErrorBoundary>}
       {tab === 'attendance' && <ErrorBoundary><AttendancePanel rows={rows} teacherName={staff?.name ?? ''} /></ErrorBoundary>}
+      {tab === 'results' && <ErrorBoundary><ResultsPanel rows={resultRows.length ? resultRows : rows} teacherName={staff?.name ?? ''} /></ErrorBoundary>}
+      {tab === 'notices' && <ErrorBoundary><NoticesPanel rows={noticeRows.length ? noticeRows : rows} teacherName={staff?.name ?? ''} /></ErrorBoundary>}
       {tab === 'curriculum' && <ErrorBoundary><CurriculumPanel rows={rows} teacherName={staff?.name ?? ''} /></ErrorBoundary>}
 
       {tab === 'duties' && (
@@ -241,7 +266,12 @@ function TeacherDashboardInner({ activeTab, onTabChange }: { activeTab?: string;
         </div>
       )}
 
-      {tab === 'coordinator' && staff && <CoordinatorHub coordinator={staff} />}
+      {tab === 'coordinator' && staff && (
+        <div className="space-y-6">
+          <CoordinatorOverview coordinator={staff} />
+          <CoordinatorHub coordinator={staff} />
+        </div>
+      )}
     </div>
   );
 }

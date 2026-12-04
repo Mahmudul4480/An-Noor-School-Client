@@ -48,7 +48,20 @@ service cloud.firestore {
     function isDirector() { return email() == 'director@annoorinternationalschool.com'; }
     function isOffice() { return isPrincipal() || isAccounts(); }
     function canReadOffice() { return isOffice() || isManager() || isDirector(); }
-    function isTeacher() { return signedIn() && hasRole('teacher'); }
+    // A teacher is live only when neither the grant nor the user doc says otherwise.
+    // One get per document, so attendance rules stay inside the lookup limit.
+    function isTeacher() {
+      let grant = email() != '' && !isGuardianEmail() && exists(grantPath()) ? get(grantPath()).data : {};
+      let user = signedIn() && !isGuardianEmail() && exists(userPath()) ? get(userPath()).data : {};
+      let grantStatus = grant.get('status', '');
+      let userRoleName = user.get('role', '');
+      let userStatus = user.get('status', 'active');
+      let grantBlocks = grant.get('role', '') == 'teacher' && grantStatus != '' && grantStatus != 'active';
+      let userBlocks = userRoleName == 'teacher' && userStatus != 'active';
+      let grantLive = grantStatus == 'active' && grant.get('role', '') == 'teacher';
+      let userLive = userRoleName == 'teacher' && userStatus == 'active';
+      return signedIn() && (grantLive || userLive) && !grantBlocks && !userBlocks;
+    }
     function isStaff() { return isOffice() || isTeacher(); }
     function docConcession(data) {
       return data.get('hasConcession', false) == true
@@ -72,7 +85,13 @@ service cloud.firestore {
       allow read: if canReadOffice();
       allow create: if isPrincipal()
         || (isManager() && request.resource.data.role == 'teacher' && request.resource.data.status == 'pending');
-      allow update, delete: if isPrincipal();
+      allow update: if isPrincipal()
+        || (isManager()
+            && resource.data.role == 'teacher'
+            && request.resource.data.role == 'teacher'
+            && resource.data.get('status', 'active') in ['active', 'disabled']
+            && request.resource.data.get('status', 'active') in ['active', 'disabled']);
+      allow delete: if isPrincipal();
     }
     match /staffAccess/{id} {
       allow get: if signedIn() && id == email();
@@ -80,7 +99,10 @@ service cloud.firestore {
       allow create: if isPrincipal()
         || (isManager() && request.resource.data.role == 'teacher' && request.resource.data.status == 'pending');
       allow update: if isPrincipal()
-        || (isManager() && resource.data.role == 'teacher' && request.resource.data.role == 'teacher' && request.resource.data.status == 'pending');
+        || (isManager() && resource.data.role == 'teacher' && request.resource.data.role == 'teacher' && request.resource.data.status == 'pending')
+        || (isManager() && resource.data.role == 'teacher' && request.resource.data.role == 'teacher'
+            && resource.data.status in ['active', 'disabled']
+            && request.resource.data.status in ['active', 'disabled']);
       allow delete: if isPrincipal();
     }
     match /guardians/{id} {
@@ -99,6 +121,7 @@ service cloud.firestore {
     // Teacher class access, derived from ACTIVE class duties. Only Principal/super admin write it.
     function taPath() { return /databases/$(database)/documents/teacherAccess/$(email()); }
     function teacherKeys() { return isTeacher() && exists(taPath()) ? get(taPath()).data.keys : []; }
+    function accessData() { return isTeacher() && exists(taPath()) ? get(taPath()).data : {}; }
     function rosterVisible(d, keys) {
       return keys.hasAny(['C:' + d['class'], 'S:' + d['class'] + '|' + d.get('section', '')]);
     }
@@ -349,6 +372,41 @@ service cloud.firestore {
       allow read: if isStaff() || isDirector() || isManager();
       allow create, update: if isStaff();
       allow delete: if isPrincipal();
+    }
+
+    function resultShape() {
+      return request.resource.data.keys().hasOnly(['studentId', 'studentName', 'className', 'section', 'key', 'subject', 'term',
+          'score', 'maxScore', 'status', 'teacherEmail', 'teacherName', 'updatedAtIso', 'updatedAt'])
+        && request.resource.data.status in ['draft', 'submitted']
+        && request.resource.data.key == keyFor(request.resource.data)
+        && request.resource.data.teacherEmail == email()
+        && request.resource.data.score is number;
+    }
+    match /classResults/{id} {
+      allow read: if isPrincipal() || isDirector() || isManager()
+        || (isTeacher() && resource.data.key in accessData().get('resultReadKeys', []));
+      allow create: if resultShape() && (isPrincipal() || (isTeacher() && request.resource.data.key in accessData().get('resultKeys', [])));
+      allow update: if resultShape() && (isPrincipal()
+        || (isTeacher() && request.resource.data.key in accessData().get('resultKeys', [])
+            && resource.data.key == request.resource.data.key
+            && !changed().hasAny(['className', 'section', 'key', 'studentId', 'teacherEmail'])));
+      allow delete: if false;
+    }
+    function noticeShape() {
+      return request.resource.data.keys().hasOnly(['className', 'section', 'key', 'title', 'body', 'studentIds',
+          'teacherEmail', 'teacherName', 'createdAtIso', 'createdAt'])
+        && request.resource.data.studentIds is list
+        && request.resource.data.key == keyFor(request.resource.data)
+        && request.resource.data.teacherEmail == email()
+        && request.resource.data.title is string
+        && request.resource.data.body is string;
+    }
+    match /guardianNotices/{id} {
+      allow read: if isPrincipal() || isDirector() || isManager()
+        || (isTeacher() && resource.data.key in accessData().get('noticeKeys', []))
+        || (isGuardian() && resource.data.studentIds.hasAny(guardianStudentIds()));
+      allow create: if noticeShape() && (isPrincipal() || (isTeacher() && request.resource.data.key in accessData().get('noticeKeys', [])));
+      allow update, delete: if false;
     }
 
     match /activityLogs/{id} {

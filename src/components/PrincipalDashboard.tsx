@@ -1,5 +1,6 @@
 import { ClassCountCards } from './common/ClassCountCards';
 import { TeacherAccessSync } from './principal/TeacherAccessSync';
+import { TeacherAccessPanel } from './TeacherAccessPanel';
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -106,6 +107,7 @@ const PrincipalDashboardInner = () => {
     { id: 'overview', label: 'Command Center', icon: <LayoutGrid size={16} /> },
     { id: 'approvals', label: 'Approval Hub', icon: <Shield size={16} /> },
     { id: 'access', label: 'স্টাফ অ্যাকাউন্ট', icon: <UserCheck size={16} /> },
+    { id: 'teachers', label: 'শিক্ষক অ্যাক্সেস', icon: <UserCheck size={16} /> },
     { id: 'activity', label: 'কার্যক্রম লগ', icon: <ScrollText size={16} /> },
     { id: 'staff', label: 'Staff Directory', icon: <Users size={16} /> },
     { id: 'coordinators', label: 'Coordinators', icon: <School size={16} /> },
@@ -246,6 +248,12 @@ const PrincipalDashboardInner = () => {
         {activeSubTab === 'approvals' && (
           <motion.div key="approvals" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <ApprovalsPanel viewerDepartment="principal" actorName={getCurrentActorLabel('Principal Office')} />
+          </motion.div>
+        )}
+
+        {activeSubTab === 'teachers' && (
+          <motion.div key="teachers" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <TeacherAccessPanel />
           </motion.div>
         )}
 

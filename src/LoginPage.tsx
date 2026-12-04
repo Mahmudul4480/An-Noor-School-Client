@@ -17,6 +17,7 @@ import {
 } from './lib/hosts';
 import { isPublicContactEmail } from './lib/roles';
 import { sendLoginResetEmail } from './lib/provisionAuth';
+import { webmailUrl } from './lib/webmail';
 import { showToast } from './lib/toast';
 import { userErrorMessage } from './lib/errorMessages';
 
@@ -36,6 +37,7 @@ const LoginPage = () => {
   const teacherEntry = entry === 'teacher';
   const showStaffChoices = hostKind === 'admin' || hostKind === 'open';
   const mobileEntry = hostKind === 'public' || entry !== 'staff';
+  const [gate, setGate] = React.useState<'erp' | 'mail'>('erp');
 
   const roles = [
     { id: 'guardian', label: 'Guardian', icon: <GraduationCap size={18} /> },
@@ -141,6 +143,37 @@ const LoginPage = () => {
         </div>
 
         <div className="bg-white p-8 rounded-[2.5rem] shadow-2xl shadow-blue-900/10 border-2 border-school-border">
+          {showStaffChoices && (
+            <div className="grid grid-cols-2 gap-3 mb-6" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>
+              {([
+                ['erp', 'ERP লগইন'],
+                ['mail', 'ওয়েবমেইল'],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setGate(id)}
+                  className={`px-4 py-4 rounded-2xl text-sm font-black ${gate === id ? 'bg-school-blue text-white' : 'bg-slate-50 text-school-muted border'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {gate === 'mail' && showStaffChoices ? (
+            <div className="space-y-4 text-center" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>
+              <p className="text-sm font-bold text-school-blue">@annoorinternationalschool.com মেইলবক্স</p>
+              <a
+                href={webmailUrl()}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center w-full py-4 bg-school-gold text-school-blue rounded-2xl font-black"
+              >
+                ওয়েবমেইল খুলুন
+              </a>
+            </div>
+          ) : (
+          <>
           {isDemoLoginEnabled && (
             <div className="grid grid-cols-2 gap-3 mb-8">
               {roles.map((r) => (
@@ -311,6 +344,8 @@ const LoginPage = () => {
             </div>
           )}
 
+          </>
+          )}
           <div className="mt-8 pt-8 border-t border-slate-100 text-center">
             <p className="text-slate-500 text-sm">
               Contact Admin for credentials?{' '}

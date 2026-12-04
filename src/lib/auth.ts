@@ -14,6 +14,7 @@ import { loginHostMessage } from './hosts';
 import { teacherAuthEmail } from './teacherLogin';
 import {
   isPublicContactEmail,
+  TEACHER_DISABLED_MESSAGE,
   TEACHER_PENDING_MESSAGE,
   TEACHER_REJECTED_MESSAGE,
 } from './roles';
@@ -69,6 +70,9 @@ export function demoLogin(userId: string, selectedRole: UserRole): UserRole {
     if (grant?.status === 'pending' && grant.role === 'teacher') {
       throw new Error(TEACHER_PENDING_MESSAGE);
     }
+    if (grant?.role === 'teacher' && (grant.status === 'disabled' || grant.status === 'revoked')) {
+      throw new Error(TEACHER_DISABLED_MESSAGE);
+    }
     if (grant?.status === 'rejected') {
       throw new Error(TEACHER_REJECTED_MESSAGE);
     }
@@ -113,6 +117,9 @@ async function resolveUserRole(user: User): Promise<UserRole> {
     if (grant?.status === 'pending' && grant.role === 'teacher') {
       throw new Error(TEACHER_PENDING_MESSAGE);
     }
+    if (grant?.role === 'teacher' && (grant.status === 'disabled' || grant.status === 'revoked')) {
+      throw new Error(TEACHER_DISABLED_MESSAGE);
+    }
     if (grant?.status === 'rejected') {
       throw new Error(TEACHER_REJECTED_MESSAGE);
     }
@@ -130,6 +137,9 @@ async function resolveUserRole(user: User): Promise<UserRole> {
     const data = userDoc.data();
     if (data.role === 'teacher' && data.status === 'pending') {
       throw new Error(TEACHER_PENDING_MESSAGE);
+    }
+    if (data.role === 'teacher' && (data.status === 'disabled' || data.status === 'revoked')) {
+      throw new Error(TEACHER_DISABLED_MESSAGE);
     }
     if (data.role === 'teacher' && data.status === 'rejected') {
       throw new Error(TEACHER_REJECTED_MESSAGE);

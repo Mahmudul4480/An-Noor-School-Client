@@ -8,7 +8,7 @@ The app does not deploy Firestore rules. Publish them yourself when you are read
 firebase deploy --only firestore:rules
 ```
 
-That is the only rules change to publish. It adds the Managing Partner, Manager, and Director roles, read-only Director access, the append-only `activityLogs` collection, the Director `sessions` cap, teacher pending status, and Manager approval for tuition and admission fees that have no discount. Existing data is not migrated.
+That publish adds the Managing Partner, Manager, and Director roles, read-only Director access, the append-only `activityLogs` collection, the Director `sessions` cap, teacher pending status, and Manager approval for tuition and admission fees that have no discount. It also blocks a teacher whose access is `disabled`, and it limits class results and guardian notices to the teacher's duty tags. Existing data is not migrated.
 
 ## 1. First Principal login
 
@@ -47,6 +47,10 @@ The screen **স্টাফ অ্যাকাউন্ট** can create the oth
 
 Teacher logins are different. The Manager enters the teacher's name, mobile (`01XXXXXXXXX`), class, section, and a first password. The account stays pending until the Principal or Managing Partner approves it. The teacher signs in with the mobile number. The synthetic address `01XXXXXXXXX@teacher.annoorinternationalschool.com` is never shown.
 
+The Principal, Managing Partner, or Manager can turn a teacher's access off and back on. A disabled teacher is refused at login and by the Firestore rules, with the message `আপনার অ্যাক্সেস বন্ধ করা হয়েছে`. Each of those changes is appended to `activityLogs`.
+
+Duty tags (ক্লাস টিচার, কোঅর্ডিনেটর, বিষয় শিক্ষক, পরীক্ষা কমিটি, and any extra tag named under অন্যান্য ট্যাগ) are assigned by the Principal or Managing Partner immediately. The Manager's assignment waits for that approval. A class teacher can take attendance, see their students, enter results, and send guardian notices for that class or section. A coordinator can see the attendance summary, unfinished results, and teacher list for the classes they coordinate. The rules only widen a teacher past their own class when a tag says so.
+
 ## 2. Vercel (same project)
 
 Add these domains to the existing Vercel project. Do not create a second project.
@@ -59,6 +63,7 @@ Optional environment variables on that project:
 
 - `VITE_PUBLIC_HOST` = `annoorinternationalschool.com`
 - `VITE_ADMIN_HOST` = `admin.annoorinternationalschool.com`
+- `NEXT_PUBLIC_WEBMAIL_URL` = `https://app.titan.email/` (only if the Titan address should differ)
 
 If those are unset, the app uses the same two hostnames. `localhost` and `*.vercel.app` keep every route so previews still work.
 

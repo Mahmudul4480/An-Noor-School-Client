@@ -697,7 +697,7 @@ export interface StudentInvoice {
 
 export type StaffAccessRole = Exclude<UserRole, 'guardian' | 'super_admin'>;
 
-export type StaffAccessStatus = 'active' | 'revoked' | 'pending' | 'rejected';
+export type StaffAccessStatus = 'active' | 'revoked' | 'pending' | 'rejected' | 'disabled';
 
 /** Principal Office grants dashboard access to a person by email. */
 export interface StaffAccessGrant {
