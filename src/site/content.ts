@@ -924,15 +924,41 @@ export const facilities = {
   ] as FacilitySpot[],
 };
 
+/**
+ * Faculty cards on the public Teachers page, under the Principal.
+ * Leave this empty until the school provides real names. Do not invent teachers.
+ *
+ * To add a teacher:
+ * 1. Export a 4:5 portrait as WebP, 400×500 px.
+ * 2. Save it at public/site/teachers/<slug>.webp
+ *    (for example public/site/teachers/full-name.webp).
+ * 3. Append an entry. `photo` is the public URL of that file.
+ *
+ *    { name: 'Full Name', subject: 'English', photo: '/site/teachers/full-name.webp' }
+ *
+ * `photo` is optional. Omit it to show initials in the portrait frame until the
+ * file exists. An empty array shows the "Our teachers" heading and four
+ * "Coming soon" frames — no guessed names.
+ * The Managing Partner is not part of this list; that portrait stays on About.
+ */
+export type Teacher = {
+  name: string;
+  subject: string;
+  photo?: string;
+};
+
+export const teachers: Teacher[] = [];
+
 export const teachersPage = {
   kicker: 'Teachers',
   title: 'The people children will know',
   titleBn: 'শিক্ষকমণ্ডলী',
-  lede: 'The Principal is named. The wider faculty directory is not ready to publish — the photographs below are real gatherings, without invented names.',
-  // TODO: publish the faculty directory (name, role, class or subject, photograph) when the school provides it.
+  lede: 'The Principal is named. Teacher portraits will appear when the school provides them. The photographs further down are real gatherings, without invented names.',
   directoryTitle: 'Our teachers',
   directoryNote:
     'Each teacher’s photograph, name, and subject will be shown here when the school provides them. Until then, no name on this page is guessed.',
+  comingSoon: 'Coming soon',
+  comingSoonBn: 'শিগগিরই',
   galleryTitle: 'Together',
 };
 
