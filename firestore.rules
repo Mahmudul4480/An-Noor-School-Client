@@ -251,7 +251,7 @@ service cloud.firestore {
       allow update: if isPrincipal()
         || (isManager() && resource.data.get('status', '') == 'pending_approval' && !docConcession(resource.data) && !docConcession(request.resource.data))
         || (isAccounts()
-            && !changed().hasAny(['approvals', 'paymentRecorded', 'studentId', 'idCardIssued', 'paidAmount', 'dueAmount', 'dueInvoiceId', 'tuitionReduction', 'grandTotal', 'feeItems'])
+            && !changed().hasAny(['approvals', 'paymentRecorded', 'studentId', 'idCardIssued', 'paidAmount', 'dueAmount', 'paymentStatus', 'dueDate', 'dueNote', 'dueInvoiceId', 'tuitionReduction', 'grandTotal', 'feeItems'])
             && oldVal('status', '') in ['pending_approval', 'approved']
             && newVal('status', '') in [oldVal('status', ''), 'cancelled']);
       allow delete: if isPrincipal();

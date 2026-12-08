@@ -1,3 +1,4 @@
+import { dueAfterInstallment, invoiceDue, resolvedAdmissionPayment } from './feeDue';
 import { formatDateTime } from './utils';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
@@ -66,6 +67,9 @@ export interface AdmissionReceiptData {
   grandTotal: number;
   paidAmount: number;
   dueAmount: number;
+  dueDate?: string;
+  dueNote?: string;
+  paymentStatus?: 'paid' | 'partial';
   tuitionNote?: string;
   feeItems: Admission['feeItems'];
   inventoryLines: NonNullable<Admission['inventoryLines']>;
@@ -89,6 +93,7 @@ export function buildAdmissionReceipt(
     ...line,
     itemName: `${line.itemName} × ${line.quantity} ${line.unit}${accountName(line.accountId) ? ` — ${accountName(line.accountId)}` : ''}`,
   }));
+  const money = resolvedAdmissionPayment(admission);
   return {
     receiptNumber: admission.receiptNumber ?? generateReceiptNumber(),
     formSerial: admission.formSerial,
@@ -102,8 +107,11 @@ export function buildAdmissionReceipt(
     grossTotal: admission.grossTotal,
     totalDiscount: admission.totalDiscount,
     grandTotal: admission.grandTotal,
-    paidAmount: admission.paidAmount ?? admission.grandTotal,
-    dueAmount: Math.max(0, admission.grandTotal - (admission.paidAmount ?? admission.grandTotal)),
+    paidAmount: money.paidAmount,
+    dueAmount: money.dueAmount,
+    dueDate: money.dueAmount > 0 ? admission.dueDate : undefined,
+    dueNote: money.dueAmount > 0 ? admission.dueNote : undefined,
+    paymentStatus: money.paymentStatus,
     tuitionNote: admission.tuitionReduction
       ? `Special monthly tuition: ${formatCurrency(admission.tuitionReduction.reducedAmount)} (standard ${formatCurrency(admission.tuitionReduction.standardAmount)}) — ${admission.tuitionReduction.reason}; by ${admission.tuitionReduction.reducedBy}`
       : undefined,
@@ -138,6 +146,8 @@ export interface InvoiceReceiptData {
   lineItems: { label: string; amount: number }[];
   totalAmount: number;
   paidAmount: number;
+  discountAmount: number;
+  dueAmount: number;
   statusNote: string;
 }
 
@@ -162,12 +172,22 @@ export function buildInvoiceReceipt(
   invoice: StudentInvoice,
   account?: LedgerAccount,
   guardianName?: string,
+  installmentId?: string,
 ): InvoiceReceiptData {
+  const installment = installmentId
+    ? (invoice.installments ?? []).find((item) => item.id === installmentId && item.status === 'approved')
+    : undefined;
+  const discountAmount = installment ? (installment.discountAmount || 0) : (invoice.discountAmount || 0);
+  const paidAmount = installment ? installment.amount : invoice.paidAmount;
+  const dueAmount = installment ? dueAfterInstallment(invoice, installment.id) : invoiceDue(invoice);
+  const settledNote = dueAmount > 0
+    ? `Partial payment recorded. Remaining due: ${formatCurrency(dueAmount)}.`
+    : 'Payment received in full. This receipt is valid for school records.';
   return {
-    docTitle: 'Fee Payment Receipt',
-    receiptNumber: invoice.receiptNumber ?? generateReceiptNumber(),
+    docTitle: installment ? 'Fee Installment Receipt' : 'Fee Payment Receipt',
+    receiptNumber: installment?.receiptNumber ?? invoice.receiptNumber ?? generateReceiptNumber(),
     invoiceNumber: invoice.invoiceNumber,
-    issuedAt: invoice.paidAt ?? invoice.generatedAt ?? new Date().toISOString(),
+    issuedAt: installment?.approvedAt ?? invoice.paidAt ?? invoice.generatedAt ?? new Date().toISOString(),
     studentName: invoice.studentName,
     studentId: invoice.studentId,
     className: invoice.className,
@@ -177,16 +197,15 @@ export function buildInvoiceReceipt(
     academicYear: invoice.academicYear,
     billingMonthLabel: billingMonthLabel(invoice.billingMonth),
     accountName: account?.name ?? '—',
-    paymentMethod: paymentMethodLabel(invoice.paymentMethod),
-    paymentReference: invoice.paymentReference || invoice.gatewayRef,
-    note: invoice.note,
+    paymentMethod: paymentMethodLabel(installment?.paymentMethod ?? invoice.paymentMethod),
+    paymentReference: installment?.reference || invoice.paymentReference || invoice.gatewayRef,
+    note: installment?.note || invoice.note,
     lineItems: invoice.lineItems,
     totalAmount: invoice.totalAmount,
-    paidAmount: invoice.paidAmount,
-    statusNote:
-      invoice.status === 'paid'
-        ? 'Payment received in full. This receipt is valid for school records.'
-        : `Partial payment recorded. Remaining due: ${formatCurrency(Math.max(0, invoice.totalAmount - invoice.paidAmount))}.`,
+    paidAmount,
+    discountAmount,
+    dueAmount,
+    statusNote: settledNote,
   };
 }
 
@@ -225,6 +244,9 @@ export function admissionToDocument(data: AdmissionReceiptData): SchoolReceiptDo
       { label: 'Guardian', value: data.guardianName },
       { label: 'Contact', value: data.guardianContact },
       { label: 'Received In Account', value: data.accountName },
+      ...(data.dueDate ? [{ label: 'Due Date', value: data.dueDate }] : []),
+      ...(data.dueNote ? [{ label: 'Due Note', value: data.dueNote }] : []),
+      ...(data.paymentStatus === 'partial' ? [{ label: 'Payment', value: 'Partial' }] : []),
     ],
     lineItems: [
       ...data.feeItems.map((item) => ({ label: item.label, amount: item.amount })),
@@ -237,6 +259,8 @@ export function admissionToDocument(data: AdmissionReceiptData): SchoolReceiptDo
         ${data.inventoryLines.length ? `<p>Inventory (ইনভেন্টরি বিক্রয়): ${formatCurrency(data.inventoryLines.reduce((sum, line) => sum + line.lineTotal, 0))}</p>` : ''}
         <p>Paid (জমা): ${formatCurrency(data.paidAmount)}</p>
         <p class="${data.dueAmount > 0 ? 'discount' : ''}">Due (বাকি): ${formatCurrency(data.dueAmount)}</p>
+        ${data.dueDate ? `<p>Due date: ${escapeHtml(data.dueDate)}</p>` : ''}
+        ${data.dueNote ? `<p>Note: ${escapeHtml(data.dueNote)}</p>` : ''}
         ${data.tuitionNote ? `<p class="discount">${escapeHtml(data.tuitionNote)}</p>` : ''}`,
     totalsPdf: [
       { label: 'Gross Total', value: formatCurrency(data.grossTotal), tone: 'muted' },
@@ -276,10 +300,14 @@ function invoiceToDocument(data: InvoiceReceiptData): SchoolReceiptDocument {
     lineItems: data.lineItems,
     totalsHtml: `
         <p>Invoice Total: ${formatCurrency(data.totalAmount)}</p>
-        <p class="grand">Amount Paid: ${formatCurrency(data.paidAmount)}</p>`,
+        ${data.discountAmount > 0 ? `<p class="discount">Discount: − ${formatCurrency(data.discountAmount)}</p>` : ''}
+        <p class="grand">Amount Paid: ${formatCurrency(data.paidAmount)}</p>
+        <p class="${data.dueAmount > 0 ? 'discount' : ''}">Due remaining: ${formatCurrency(data.dueAmount)}</p>`,
     totalsPdf: [
       { label: 'Invoice Total', value: formatCurrency(data.totalAmount), tone: 'muted' },
+      ...(data.discountAmount > 0 ? [{ label: 'Discount', value: `− ${formatCurrency(data.discountAmount)}`, tone: 'discount' as const }] : []),
       { label: 'Amount Paid', value: formatCurrency(data.paidAmount), tone: 'grand' },
+      { label: 'Due remaining', value: formatCurrency(data.dueAmount), tone: data.dueAmount > 0 ? 'discount' as const : 'muted' as const },
     ],
     statusNote: data.statusNote,
   };

@@ -1,6 +1,7 @@
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { admissionPaidAmount, fetchAdmissions } from './admissions';
+import { invoiceCashEvents } from './feeDue';
 import { fetchExpenses } from './expenses';
 import { fetchIncomeEntries } from './income';
 import { fetchInvoices } from './invoices';
@@ -382,12 +383,6 @@ export async function getDirectorBriefing(
     .filter((account) => account.type !== 'cash')
     .reduce((sum, account) => sum + balanceBefore(account, entries, from), 0);
 
-  const paidInvoices = invoices.filter(
-    (invoice) =>
-      isPrincipalApprovedPayment(invoice) &&
-      invoice.paidAmount > 0 &&
-      inRange(invoice.paidAt ?? invoice.generatedAt, from, to),
-  );
   const approvedAdmissions = admissions.filter(
     (admission) => admission.status === 'approved' && inRange(admission.updatedAt, from, to),
   );
@@ -402,19 +397,37 @@ export async function getDirectorBriefing(
   let tuitionBank = 0;
   let examCash = 0;
   let examBank = 0;
-  for (const invoice of paidInvoices) {
-    const { tuitionCollected, examCollected } = allocateInvoice(invoice);
-    const methodCash = invoice.paymentMethod === 'cash';
-    const tuitionSplit = splitByAccount(tuitionCollected, invoice.paymentAccountId, accountMap, methodCash);
-    const examSplit = splitByAccount(examCollected, invoice.paymentAccountId, accountMap, methodCash);
-    tuitionCash += tuitionSplit.cash;
-    tuitionBank += tuitionSplit.bank;
-    examCash += examSplit.cash;
-    examBank += examSplit.bank;
-  }
-
   let admissionCash = 0;
   let admissionBank = 0;
+  for (const invoice of invoices) {
+    if (invoice.status === 'cancelled') continue;
+    const events = invoiceCashEvents(invoice);
+    const period = events.filter((event) => inRange(event.date, from, to));
+    if (!period.length) continue;
+    const admissionDue = invoice.lineItems.some((item) => item.key === 'admissionDue');
+    let running = events.filter((event) => event.date < from).reduce((sum, event) => sum + event.amount, 0);
+    for (const event of period) {
+      const methodCash = !event.method || event.method === 'cash';
+      if (admissionDue) {
+        const split = splitByAccount(event.amount, event.accountId, accountMap, methodCash);
+        admissionCash += split.cash;
+        admissionBank += split.bank;
+      } else {
+        const before = allocateInvoice({ ...invoice, status: 'partial', paidAmount: running });
+        const after = allocateInvoice({ ...invoice, status: 'partial', paidAmount: running + event.amount });
+        const tuitionPart = Math.max(0, after.tuitionCollected - before.tuitionCollected);
+        const examPart = Math.max(0, after.examCollected - before.examCollected);
+        const tuitionSplit = splitByAccount(tuitionPart, event.accountId || invoice.paymentAccountId, accountMap, methodCash);
+        const examSplit = splitByAccount(examPart, event.accountId || invoice.paymentAccountId, accountMap, methodCash);
+        tuitionCash += tuitionSplit.cash;
+        tuitionBank += tuitionSplit.bank;
+        examCash += examSplit.cash;
+        examBank += examSplit.bank;
+      }
+      running += event.amount;
+    }
+  }
+
   for (const admission of approvedAdmissions) {
     const postings = admission.accountPostings?.length
       ? admission.accountPostings

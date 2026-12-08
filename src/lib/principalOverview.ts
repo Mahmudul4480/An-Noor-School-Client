@@ -1,4 +1,5 @@
-import { fetchAdmissions } from './admissions';
+import { admissionDueAmount, fetchAdmissions } from './admissions';
+import { invoiceDue } from './feeDue';
 import { bookValue, fetchAssets, isAssetActive } from './assets';
 import { rangeIncomeExpense } from './dayClose';
 import { fetchExpenses } from './expenses';
@@ -159,11 +160,11 @@ export function uncollectedDues(data: PrincipalData): { total: number; rows: Due
   for (const inv of data.invoices) {
     if (!['pending', 'partial', 'overdue'].includes(inv.status)) continue;
     add(inv.studentId, inv.studentName, `${inv.className}${inv.section ? ` – ${inv.section}` : ''}`,
-      `${inv.invoiceNumber} (${inv.lineItems.map((l) => l?.label ?? '').join(', ')})`, inv.totalAmount - inv.paidAmount, inv.status === 'overdue');
+      `${inv.invoiceNumber} (${inv.lineItems.map((l) => l?.label ?? '').join(', ')})`, invoiceDue(inv), inv.status === 'overdue');
   }
   for (const adm of data.admissions) {
     if (adm.status !== 'approved' || adm.dueInvoiceId || !adm.studentId) continue;
-    const due = (adm.dueAmount ?? 0);
+    const due = admissionDueAmount(adm);
     add(adm.studentId, adm.studentName, adm.classApplied, `Admission due ${adm.formSerial}`, due, false);
   }
   const rows = [...map.values()].sort((a, b) => b.due - a.due);

@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { admissionPaidAmount, fetchAdmissions } from './admissions';
+import { cashInRange, invoiceCashEvents, invoiceDue } from './feeDue';
 import { bookValue, fetchAssets, isAssetActive } from './assets';
 import { fetchExpenses } from './expenses';
 import { fetchInvoices } from './invoices';
@@ -61,7 +62,7 @@ export async function getFinancialOverview(): Promise<FinancialOverview> {
 
   const uncollectedDues = invoices
     .filter((invoice) => invoice.status !== 'cancelled' && invoice.status !== 'paid')
-    .reduce((sum, invoice) => sum + Math.max(0, invoice.totalAmount - invoice.paidAmount), 0);
+    .reduce((sum, invoice) => sum + invoiceDue(invoice), 0);
 
   const assetValue = assets.filter(isAssetActive).reduce((sum, asset) => sum + bookValue(asset), 0);
 
@@ -77,14 +78,10 @@ export async function getFinancialOverview(): Promise<FinancialOverview> {
       .filter((admission) => admission.status === 'approved' && inRange(admission.updatedAt, from, to))
       .reduce((sum, admission) => sum + admissionPaidAmount(admission), 0);
 
-    const feeRevenue = invoices
-      .filter(
-        (invoice) =>
-          invoice.status === 'paid' &&
-          invoice.paidAmount > 0 &&
-          inRange(invoice.paidAt ?? invoice.generatedAt, from, to),
-      )
-      .reduce((sum, invoice) => sum + invoice.paidAmount, 0);
+    const feeRevenue = invoices.reduce(
+      (sum, invoice) => sum + cashInRange(invoiceCashEvents(invoice), from, to),
+      0,
+    );
 
     const monthExpense = expenses
       .filter(
@@ -140,12 +137,8 @@ export async function getFinancialSummary(
   const admissionsInRange = admissions.filter(
     (admission) => admission.status === 'approved' && inRange(admission.updatedAt, from, to),
   );
-  const invoicesInRange = invoices.filter(
-    (invoice) =>
-      invoice.status === 'paid' &&
-      invoice.paidAmount > 0 &&
-      inRange(invoice.paidAt ?? invoice.generatedAt, from, to),
-  );
+  const invoiceCash = new Map(invoices.map((invoice) => [invoice.id, cashInRange(invoiceCashEvents(invoice), from, to)]));
+  const invoicesInRange = invoices.filter((invoice) => (invoiceCash.get(invoice.id) ?? 0) > 0);
   const expensesInRange = expenses.filter(
     (expense) =>
       inRange(expense.date, from, to) &&
@@ -153,7 +146,7 @@ export async function getFinancialSummary(
   );
 
   const admissionCollections = admissionsInRange.reduce((sum, admission) => sum + admissionPaidAmount(admission), 0);
-  const feeCollections = invoicesInRange.reduce((sum, invoice) => sum + invoice.paidAmount, 0);
+  const feeCollections = invoicesInRange.reduce((sum, invoice) => sum + (invoiceCash.get(invoice.id) ?? 0), 0);
   const totalCollections = admissionCollections + feeCollections;
   const totalDiscountsGiven = discountInRange(admissions, entries, from, to);
   const totalExpenses = expensesInRange.reduce((sum, expense) => sum + expense.amount, 0);
@@ -235,7 +228,7 @@ export function exportSummaryToPdf(summary: FinancialSummary) {
       invoice.invoiceNumber,
       invoice.studentName,
       invoice.billingMonth,
-      formatCurrency(invoice.paidAmount),
+      formatCurrency(cashInRange(invoiceCashEvents(invoice), summary.from, summary.to)),
     ]),
     theme: 'striped',
     headStyles: { fillColor: [30, 58, 138] },

@@ -88,6 +88,8 @@ describe('admissions', () => {
   it('accounts cannot change paid/due/tuition reduction after submit', async () => {
     await assertFails(updateDoc(doc(ctx.accounts, 'admissions/adm-1'), { paidAmount: 1 }));
     await assertFails(updateDoc(doc(ctx.accounts, 'admissions/adm-1'), { dueAmount: 0 }));
+    await assertFails(updateDoc(doc(ctx.accounts, 'admissions/adm-1'), { paymentStatus: 'paid' }));
+    await assertFails(updateDoc(doc(ctx.accounts, 'admissions/adm-1'), { dueDate: '2026-12-31' }));
     await assertFails(updateDoc(doc(ctx.accounts, 'admissions/adm-1'), { tuitionReduction: { reducedAmount: 1 } }));
   });
   it('teacher cannot list full students', () => assertFails(getDocs(collection(ctx.teacher, 'students'))));

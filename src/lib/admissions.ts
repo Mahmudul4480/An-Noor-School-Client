@@ -18,6 +18,7 @@ import { isDemoLoginEnabled, waitForAuthUser } from './auth';
 import { addStudent, getNextStudentId, updateStudentStatus } from './students';
 import { feeAccountPostings } from './admissionLines';
 import { restoreSoldQuantity } from './inventory';
+import { resolvedAdmissionPayment, splitAdmissionPayment } from './feeDue';
 import { FEE_DISCOUNT_ACCOUNT_ID } from './feeRecognition';
 import { recordCollection, recordFeeDiscount, recordReversal } from './ledger';
 import { generateReceiptNumber } from './receipts';
@@ -198,6 +199,9 @@ function normalizeAdmission(id: string, data: Record<string, unknown>): Admissio
     grandTotal: Number(data.grandTotal) || 0,
     paidAmount: data.paidAmount === undefined || data.paidAmount === null ? undefined : Number(data.paidAmount) || 0,
     dueAmount: data.dueAmount === undefined || data.dueAmount === null ? undefined : Number(data.dueAmount) || 0,
+    paymentStatus: data.paymentStatus === 'paid' || data.paymentStatus === 'partial' ? data.paymentStatus : undefined,
+    dueDate: data.dueDate ? String(data.dueDate).slice(0, 10) : undefined,
+    dueNote: data.dueNote ? String(data.dueNote) : undefined,
     dueInvoiceId: data.dueInvoiceId ? String(data.dueInvoiceId) : undefined,
     tuitionReduction: data.tuitionReduction && typeof data.tuitionReduction === 'object' ? (data.tuitionReduction as TuitionReduction) : undefined,
     receivedInAccountId: data.receivedInAccountId ? String(data.receivedInAccountId) : undefined,
@@ -360,13 +364,12 @@ export function computeTotals(feeItems: FeeStructureItem[], discounts: Admission
 }
 
 /** Money actually received at admission (older records without paidAmount = full grand total). */
-export function admissionPaidAmount(admission: Pick<Admission, 'grandTotal' | 'paidAmount'>): number {
-  if (admission.paidAmount === undefined || admission.paidAmount === null) return admission.grandTotal;
-  return Math.max(0, Math.min(admission.grandTotal, admission.paidAmount));
+export function admissionPaidAmount(admission: Pick<Admission, 'grandTotal' | 'paidAmount' | 'dueAmount'>): number {
+  return resolvedAdmissionPayment(admission).paidAmount;
 }
 
-export function admissionDueAmount(admission: Pick<Admission, 'grandTotal' | 'paidAmount'>): number {
-  return Math.max(0, admission.grandTotal - admissionPaidAmount(admission));
+export function admissionDueAmount(admission: Pick<Admission, 'grandTotal' | 'paidAmount' | 'dueAmount'>): number {
+  return resolvedAdmissionPayment(admission).dueAmount;
 }
 
 export function maxDiscountableAmount(feeItems: FeeStructureItem[]): number {
@@ -511,8 +514,10 @@ export interface CreateAdmissionInput {
   studentPhotoUrl?: string;
   /** Older admissions only. New forms store an account on each fee line instead. */
   receivedInAccountId?: string;
-  /** Paid today; defaults to grand total */
+  /** Paid today; defaults to grand total. 0 is allowed and leaves the whole total as due. */
   paidAmount?: number;
+  dueDate?: string;
+  dueNote?: string;
   tuitionReduction?: TuitionReduction;
   inventoryLines?: Admission['inventoryLines'];
 }
@@ -521,11 +526,8 @@ export async function prepareAdmission(input: CreateAdmissionInput): Promise<Adm
   const formSerial = await getNextFormSerial(input.academicYear);
   const { grossTotal, totalDiscount, grandTotal } = computeTotals(input.feeItems, input.discounts);
   const now = new Date().toISOString();
-  const rawPaid = input.paidAmount === undefined ? grandTotal : Number(input.paidAmount);
-  if (!Number.isFinite(rawPaid) || rawPaid < 0) throw new Error('জমার টাকার পরিমাণ সঠিক নয়।');
-  if (rawPaid > grandTotal) throw new Error('জমার টাকা মোট টাকার (Grand Total) চেয়ে বেশি হতে পারে না।');
-  const paidAmount = Math.round(rawPaid * 100) / 100;
-  const dueAmount = Math.round((grandTotal - paidAmount) * 100) / 100;
+  const split = splitAdmissionPayment(grandTotal, input.paidAmount);
+  const { paidAmount, dueAmount } = split;
 
   const admission: Admission = {
     id: generateId('adm'),
@@ -553,6 +555,9 @@ export async function prepareAdmission(input: CreateAdmissionInput): Promise<Adm
     grandTotal,
     paidAmount,
     dueAmount,
+    paymentStatus: split.paymentStatus,
+    dueDate: dueAmount > 0 && input.dueDate ? input.dueDate.slice(0, 10) : undefined,
+    dueNote: dueAmount > 0 && input.dueNote?.trim() ? input.dueNote.trim() : undefined,
     tuitionReduction: input.tuitionReduction,
     scannedFormUrl: input.scannedFormUrl,
     scannedFormName: input.scannedFormName,
@@ -748,7 +753,11 @@ export async function actOnApproval(params: {
           studentId,
           billingMonth: formatBillingMonth(),
           lineItems: [{ key: 'admissionDue', label: `Admission Fee Due (বাকি) — ${admission.formSerial}`, amount: dueNow }],
-          note: `ভর্তির সময় ৳ ${paidNow.toLocaleString('en-BD')} জমা, ৳ ${dueNow.toLocaleString('en-BD')} বাকি`,
+          dueDate: updated.dueDate,
+          note: [
+            `ভর্তির সময় ৳ ${paidNow.toLocaleString('en-BD')} জমা, ৳ ${dueNow.toLocaleString('en-BD')} বাকি`,
+            updated.dueNote?.trim(),
+          ].filter(Boolean).join(' — '),
         });
         updated.dueInvoiceId = dueInvoice.id;
       } catch (invoiceErr) {

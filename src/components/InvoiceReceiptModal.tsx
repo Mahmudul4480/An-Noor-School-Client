@@ -17,11 +17,12 @@ interface InvoiceReceiptModalProps {
   invoice: StudentInvoice;
   account?: LedgerAccount;
   guardianName?: string;
+  installmentId?: string;
   onClose: () => void;
 }
 
-export function InvoiceReceiptModal({ invoice, account, guardianName, onClose, showAccount = false }: InvoiceReceiptModalProps & { showAccount?: boolean }) {
-  const receipt = buildInvoiceReceipt(invoice, account, guardianName);
+export function InvoiceReceiptModal({ invoice, account, guardianName, installmentId, onClose, showAccount = false }: InvoiceReceiptModalProps & { showAccount?: boolean }) {
+  const receipt = buildInvoiceReceipt(invoice, account, guardianName, installmentId);
   const [pdfLoading, setPdfLoading] = useState(false);
 
   const handleDownloadPdf = async () => {
@@ -152,7 +153,11 @@ export function InvoiceReceiptModal({ invoice, account, guardianName, onClose, s
                   <p className="text-[10px] text-school-muted uppercase font-bold">
                     Invoice Total: {formatCurrency(receipt.totalAmount)}
                   </p>
+                  {receipt.discountAmount > 0 && (
+                    <p className="text-[11px] font-bold text-red-500">Discount: − {formatCurrency(receipt.discountAmount)}</p>
+                  )}
                   <p className="text-lg font-black text-[#26338B]">Amount Paid: {formatCurrency(receipt.paidAmount)}</p>
+                  <p className={`text-[11px] font-black ${receipt.dueAmount > 0 ? 'text-red-600' : 'text-school-muted'}`}>Due remaining: {formatCurrency(receipt.dueAmount)}</p>
                 </div>
 
                 <div className="p-3 bg-amber-50 border-l-4 border-[#F8A41C] rounded-r-xl text-[11px] font-bold text-amber-900">

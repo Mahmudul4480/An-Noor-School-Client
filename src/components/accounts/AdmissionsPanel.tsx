@@ -19,6 +19,7 @@ import { cn } from '../../lib/utils';
 import { admissionFeeAccountIds } from '../../lib/admissionLines';
 import { cancelAdmission, fetchAdmissions } from '../../lib/admissions';
 import { fetchAccounts } from '../../lib/ledger';
+import { resolvedAdmissionPayment } from '../../lib/feeDue';
 import { NewAdmissionModal } from './NewAdmissionModal';
 import { FeeStructureModal } from './FeeStructureModal';
 import { AdmissionReceiptModal, IdCardModal } from './AdmissionReceiptModal';
@@ -280,12 +281,19 @@ function AdmissionRow({
                   )}
                   <span className="text-emerald-600">Grand Total: ৳ {(admission.grandTotal ?? 0).toLocaleString()}</span>
                 </div>
-                <div className="flex justify-end gap-6 mt-2 text-xs font-black">
-                  <span className="text-school-blue">জমা (Paid): ৳ {(admission.paidAmount ?? admission.grandTotal ?? 0).toLocaleString()}</span>
-                  <span className={(admission.grandTotal ?? 0) - (admission.paidAmount ?? admission.grandTotal ?? 0) > 0 ? 'text-red-500' : 'text-school-muted'}>
-                    বাকি (Due): ৳ {Math.max(0, (admission.grandTotal ?? 0) - (admission.paidAmount ?? admission.grandTotal ?? 0)).toLocaleString()}
-                  </span>
-                </div>
+                {(() => {
+                  const money = resolvedAdmissionPayment(admission);
+                  return (
+                    <div className="flex flex-wrap justify-end gap-6 mt-2 text-xs font-black">
+                      <span className="text-school-blue">জমা (Paid): ৳ {money.paidAmount.toLocaleString('en-BD')}</span>
+                      <span className={money.dueAmount > 0 ? 'text-red-500' : 'text-school-muted'}>
+                        বাকি (Due): ৳ {money.dueAmount.toLocaleString('en-BD')}
+                      </span>
+                      <span className="uppercase tracking-widest text-[10px] text-school-blue">{money.paymentStatus}</span>
+                      {money.dueAmount > 0 && admission.dueDate && <span className="text-school-muted font-bold">Due {admission.dueDate}</span>}
+                    </div>
+                  );
+                })()}
                 {admission.tuitionReduction && (
                   <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800 space-y-0.5">
                     <p>বিশেষ মাসিক টিউশন: ৳ {admission.tuitionReduction.reducedAmount.toLocaleString()} (নিয়মিত ৳ {admission.tuitionReduction.standardAmount.toLocaleString()})</p>

@@ -5,13 +5,16 @@ import { SHIFT_OPTIONS, shiftLabel, type StudentShift } from '../../lib/shifts';
 import { defaultReEnrollAction, nextAcademicYear } from '../../lib/academicProgress';
 import { applyReEnrollment, enrollmentBlocksChoice, fetchEnrollmentHistory, settleReadyReEnrollments, studentsForReEnrollment, type ReEnrollAction, type StudentEnrollmentRecord } from '../../lib/reEnrollment';
 import { fetchStudents } from '../../lib/students';
+import { fetchInvoices } from '../../lib/invoices';
+import { outstandingDue } from '../../lib/feeDue';
+import { formatLocaleNumber } from '../../i18n/lang';
 import { fetchSchoolSettings } from '../../lib/schoolSettings';
 import { getCurrentActorLabel } from '../../lib/actor';
 import { showToast } from '../../lib/toast';
 import { userErrorMessage } from '../../lib/errorMessages';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/en';
-import type { Student } from '../../types';
+import type { Student, StudentInvoice } from '../../types';
 import { TransferCertificatePanel } from './TransferCertificatePanel';
 import { bnFont, fieldInput, fieldLabel, goldButton, kicker, panelCard, panelTitle, tableHead } from './panelChrome';
 
@@ -31,6 +34,7 @@ const STATUS_KEY: Record<string, DictKey> = {
 export function ReEnrollmentPanel() {
   const { t } = useT();
   const [students, setStudents] = React.useState<Student[]>([]);
+  const [invoices, setInvoices] = React.useState<StudentInvoice[]>([]);
   const [history, setHistory] = React.useState<StudentEnrollmentRecord[]>([]);
   const [className, setClassName] = React.useState('all');
   const [year, setYear] = React.useState('');
@@ -41,8 +45,9 @@ export function ReEnrollmentPanel() {
 
   const load = React.useCallback(async () => {
     await settleReadyReEnrollments().catch(() => undefined);
-    const [people, settings, past] = await Promise.all([fetchStudents(), fetchSchoolSettings(), fetchEnrollmentHistory()]);
+    const [people, settings, past, bills] = await Promise.all([fetchStudents(), fetchSchoolSettings(), fetchEnrollmentHistory(), fetchInvoices()]);
     setStudents(people);
+    setInvoices(bills);
     setHistory(past);
     setYear((prev) => prev || nextAcademicYear(settings.academicYear || String(new Date().getFullYear())));
   }, []);
@@ -133,7 +138,11 @@ export function ReEnrollmentPanel() {
               const set = (patch: Partial<RowState>) => setRows((prev) => ({ ...prev, [student.studentId]: { ...row, ...patch } }));
               return (
                 <tr key={student.studentId} className="border-t border-slate-100">
-                  <td className="p-3 font-bold text-school-blue">{student.name}<div className="text-[11px] text-school-muted font-medium">{student.studentId}</div></td>
+                  <td className="p-3 font-bold text-school-blue">{student.name}<div className="text-[11px] text-school-muted font-medium">{student.studentId}</div>
+                    {outstandingDue(invoices, student.studentId) > 0 && (
+                      <div className="mt-1 text-[11px] font-black text-red-600">{t('reenroll.dueWarning', { amount: formatLocaleNumber(outstandingDue(invoices, student.studentId)) })}</div>
+                    )}
+                  </td>
                   <td className="p-3">{student.class} · {shiftLabel(student.shift) || student.section || '—'}</td>
                   <td className="p-3">
                     <select disabled={!!queued} value={row.action} onChange={(event) => set({ action: event.target.value as ReEnrollAction })} className={fieldInput}>
