@@ -4,6 +4,7 @@ import { formatAccountLabel, accountFieldError, isLiquidityAccount } from '../sr
 import { buildAccountStatement, periodRange, statementToCsv } from '../src/lib/accountStatement.ts';
 import { headForCategoryName, headIdForCategory } from '../src/lib/assetHeads.ts';
 import { buildDayCloseSheet } from '../src/lib/dayCloseSheet.ts';
+import { dayCloseSheetHtml } from '../src/lib/dayClosePdf.ts';
 import { composeDiscountReason, discountReasonError } from '../src/lib/discountReasons.ts';
 import { recognitionLegs, splitIncomeExpense } from '../src/lib/feeRecognition.ts';
 import { classShiftLabel, shiftLabel } from '../src/lib/shifts.ts';
@@ -119,6 +120,29 @@ describe('day close sheet', () => {
     assert.equal(sheet.leftTotal, sheet.rightTotal);
     assert.ok(sheet.left.some((group) => group.title === 'Cash Receipt'));
     assert.ok(sheet.right.some((group) => group.lines.some((line) => line.label.includes('ছাড়'))));
+
+    const html = dayCloseSheetHtml(sheet);
+    assert.match(html, /Anek Bangla/);
+    assert.match(html, /print-color-adjust:\s*exact/);
+    assert.match(html, /#15803d/);
+    assert.match(html, /#f0fdf4/);
+    assert.match(html, /#b91c1c/);
+    assert.match(html, /#fef2f2/);
+    assert.match(html, /#1E3A8A/);
+    assert.match(html, /#FBBF24/);
+    assert.match(html, /#FFF7E3/);
+    assert.match(html, /font-weight:\s*700/);
+    assert.match(html, /Credit \/ Income/);
+    assert.match(html, /Debit \/ Expense/);
+    assert.match(html, /Accountant/);
+    assert.match(html, /Principal/);
+    assert.ok(html.indexOf('Credit / Income') < html.indexOf('Debit / Expense'));
+    assert.ok(html.indexOf('Debit / Expense') < html.indexOf('Accountant'));
+    assert.match(html, /class="group closing"/);
+    const formatted = sheet.leftTotal.toLocaleString('en-BD');
+    assert.ok(html.split(formatted).length - 1 >= 2);
+    const totalAmounts = html.match(/class="num total"/g) ?? [];
+    assert.ok(totalAmounts.length >= 2);
   });
 });
 
