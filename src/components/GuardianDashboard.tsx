@@ -15,6 +15,7 @@ import {
 import { cn } from '../lib/utils';
 import { fetchStudentDoc, fetchStudentsForGuardian } from '../lib/students';
 import { fetchInvoices } from '../lib/invoices';
+import { invoiceDue } from '../lib/feeDue';
 import { fetchAccounts } from '../lib/ledger';
 import { initiateOnlinePayment, isPaymentGatewayConfigured, simulateOnlinePayment } from '../lib/payments';
 import { InvoiceReceiptModal } from './InvoiceReceiptModal';
@@ -340,16 +341,30 @@ export const GuardianDashboard = ({ previewMode = false }: { previewMode?: boole
                     <tr key={invoice.id} className="group hover:bg-slate-50 transition-colors">
                       <td className="py-5 font-black text-school-gold uppercase">{invoice.invoiceNumber}</td>
                       <td className="py-5 text-slate-500 font-medium">{invoice.lineItems.map((item) => item.label).join(', ')}</td>
-                      <td className="py-5 font-black text-school-blue">৳ {formatLocaleNumber(invoice.totalAmount)}</td>
+                      <td className="py-5 font-black text-school-blue">
+                        ৳ {formatLocaleNumber(invoice.totalAmount)}
+                        {invoice.status !== 'paid' && invoice.status !== 'cancelled' && (
+                          <span className="block text-[10px] text-red-500">{t('guardian.paidLine', { paid: formatLocaleNumber(invoice.paidAmount), due: formatLocaleNumber(invoiceDue(invoice)) })}</span>
+                        )}
+                      </td>
                       <td className="py-5">
                         <span className={cn(
                           "px-3 py-1.5 rounded-xl font-black uppercase text-[8px] tracking-widest shadow-sm",
-                          invoice.status === 'paid' ? "bg-emerald-50 text-emerald-600" : invoice.status === 'overdue' ? "bg-red-50 text-red-500" : "bg-amber-50 text-school-gold"
+                          invoice.status === 'paid' ? "bg-emerald-50 text-emerald-600" : invoice.status === 'partial' ? "bg-blue-50 text-school-blue" : invoice.status === 'overdue' ? "bg-red-50 text-red-500" : "bg-amber-50 text-school-gold"
                         )}>
-                          {invoice.status}
+                          {invoice.status === 'paid' ? t('status.paid') : invoice.status === 'partial' ? t('status.partial') : invoice.status === 'overdue' ? t('status.overdue') : invoice.status}
                         </span>
                       </td>
                       <td className="py-5 text-right">
+                        {invoice.paidAmount > 0 && invoice.status !== 'paid' && (
+                          <button
+                            type="button"
+                            onClick={() => setReceiptInvoice(invoice)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 mr-2 bg-emerald-50 text-emerald-700 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-emerald-100"
+                          >
+                            <FileText size={14} /> {t('fee.receipt')}
+                          </button>
+                        )}
                         {invoice.status !== 'paid' && invoice.status !== 'cancelled' && previewMode ? (
                           <span className="text-[10px] font-bold text-school-muted">{t('guardian.payPreview')}</span>
                         ) : invoice.status !== 'paid' && invoice.status !== 'cancelled' ? (

@@ -152,10 +152,19 @@ export interface Admission {
   grossTotal: number;
   totalDiscount: number;
   grandTotal: number;
-  /** Amount actually paid at admission. Missing on older records = grandTotal. */
+  /** Amount actually paid at admission. Missing on older records = grandTotal (fully paid). */
   paidAmount?: number;
   /** grandTotal - paidAmount; billed as a student invoice on approval */
   dueAmount?: number;
+  /**
+   * `paid` when nothing remains. `partial` when a due was kept.
+   * Missing on older records means fully paid — do not infer partial from a blank field.
+   */
+  paymentStatus?: 'paid' | 'partial';
+  /** Optional date the guardian promised to clear the admission due (yyyy-mm-dd). */
+  dueDate?: string;
+  /** Optional note about the admission due. */
+  dueNote?: string;
   dueInvoiceId?: string;
   tuitionReduction?: TuitionReduction;
   receivedInAccountId?: string;
@@ -666,6 +675,25 @@ export type InvoiceFeeType =
 
 export type PaymentMethod = 'cash' | 'bank' | 'mobile' | 'online' | 'gateway';
 
+/** One approved (or recorded) collection against a student invoice. */
+export interface FeeInstallment {
+  id: string;
+  /** Cash actually received. A concession-only settlement can be 0. */
+  amount: number;
+  discountAmount?: number;
+  receiptNumber: string;
+  accountId: string;
+  paymentMethod: PaymentMethod;
+  reference?: string;
+  note?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  requestedAt: string;
+  requestedBy?: string;
+  approvedAt?: string;
+  /** Dhaka calendar date (yyyy-mm-dd) this cash is counted on. */
+  receivedOn?: string;
+}
+
 export type PaymentGatewayProvider = 'bkash' | 'nagad' | 'sslcommerz' | 'stripe' | 'manual';
 
 export interface InvoiceLineItem {
@@ -731,6 +759,9 @@ export interface StudentInvoice {
   discountAccountId?: string;
   paymentRequestedAt?: string;
   paymentRequestedBy?: string;
+  pendingPaymentNote?: string;
+  /** Approved collections. Missing on older invoices; those still count paidAmount once, on paidAt. */
+  installments?: FeeInstallment[];
   createdBy?: string;
   feeKind?: 'tuition' | 'admission' | 'other' | 'general';
   hasConcession?: boolean;

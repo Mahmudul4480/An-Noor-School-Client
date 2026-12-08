@@ -25,8 +25,9 @@ import {
   fetchInvoices,
   formatBillingMonth,
   formatBillingMonthLabel,
-  markInvoicePaidAtSchool,
 } from '../../lib/invoices';
+import { invoiceDue } from '../../lib/feeDue';
+import { CollectFeeModal } from './CollectFeeModal';
 import { fetchInvoiceItemCategories } from '../../lib/invoiceItems';
 import { fetchAccounts, ONLINE_PAYMENT_ACCOUNT_ID } from '../../lib/ledger';
 import { fetchStudents } from '../../lib/students';
@@ -44,23 +45,6 @@ import type {
   Student,
   StudentInvoice,
 } from '../../types';
-
-/** Ways money can physically reach the school counter (gateway is handled separately). */
-type CollectionMethod = 'cash' | 'bank' | 'mobile';
-
-const METHOD_LABEL: Record<CollectionMethod, string> = {
-  cash: 'Cash',
-  bank: 'Bank Deposit / Transfer',
-  mobile: 'Mobile Banking (bKash / Nagad)',
-};
-
-const METHOD_FOR_ACCOUNT: Record<LedgerAccount['type'], CollectionMethod> = {
-  cash: 'cash',
-  bank: 'bank',
-  mobile: 'mobile',
-  online: 'bank',
-  nominal: 'cash',
-};
 
 /** One editable row in the manual invoice builder. */
 interface ManualLine {
@@ -108,17 +92,9 @@ export function InvoicingPanel() {
   const [error, setError] = React.useState('');
   const [message, setMessage] = React.useState('');
   const [showManual, setShowManual] = React.useState(false);
-  const [payingId, setPayingId] = React.useState<string | null>(null);
-  const [payAccountId, setPayAccountId] = React.useState('');
   const [receiptInvoice, setReceiptInvoice] = React.useState<StudentInvoice | null>(null);
   const [showFeeSettings, setShowFeeSettings] = React.useState(false);
   const [payInvoice, setPayInvoice] = React.useState<StudentInvoice | null>(null);
-  const [payMethod, setPayMethod] = React.useState<CollectionMethod>('cash');
-  const [payReference, setPayReference] = React.useState('');
-  const [payDiscount, setPayDiscount] = React.useState('');
-  const [payReason, setPayReason] = React.useState('');
-  const [payDiscountAccount, setPayDiscountAccount] = React.useState('');
-  const [payError, setPayError] = React.useState('');
 
   const [catalog, setCatalog] = React.useState<InvoiceItemCategory[]>([]);
   const [showItemCatalog, setShowItemCatalog] = React.useState(false);
@@ -144,7 +120,6 @@ export function InvoicingPanel() {
       setStudents(studentData.filter((student) => student.status === 'Active'));
       setAccounts(accountData);
       setCatalog(catalogData);
-      setPayAccountId((prev) => prev || accountData.find((account) => account.id === 'main-cash')?.id || accountData[0]?.id || '');
     } catch (err) {
       setError(userErrorMessage(err, 'Failed to load invoices.'));
     } finally {
@@ -224,58 +199,7 @@ export function InvoicingPanel() {
   };
 
   const openPayment = (invoice: StudentInvoice) => {
-    const fallback = collectionAccounts.find((account) => account.id === 'main-cash') ?? collectionAccounts[0];
-    const accountId = payAccountId || fallback?.id || '';
-    const account = collectionAccounts.find((item) => item.id === accountId);
-    setPayAccountId(accountId);
-    setPayMethod(account ? METHOD_FOR_ACCOUNT[account.type] : 'cash');
-    setPayReference('');
-    setPayError('');
     setPayInvoice(invoice);
-  };
-
-  const handlePayAccountChange = (accountId: string) => {
-    setPayAccountId(accountId);
-    const account = collectionAccounts.find((item) => item.id === accountId);
-    if (account) setPayMethod(METHOD_FOR_ACCOUNT[account.type]);
-  };
-
-  const handleSubmitPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!payInvoice) return;
-    if (!payAccountId) {
-      setPayError('Receiving account select করুন।');
-      return;
-    }
-    if (payMethod !== 'cash' && !payReference.trim()) {
-      setPayError('Bank / mobile payment-এর deposit slip বা transaction number দিন।');
-      return;
-    }
-
-    setPayingId(payInvoice.id);
-    setPayError('');
-    setError('');
-    try {
-      const updated = await markInvoicePaidAtSchool({
-        invoiceId: payInvoice.id,
-        accountId: payAccountId,
-        paymentMethod: payMethod,
-        reference: payReference.trim() || undefined,
-        discountAmount: Number(payDiscount) || 0,
-        discountReason: payReason,
-        discountAccountId: payDiscountAccount || undefined,
-      });
-      const accountName = collectionAccounts.find((item) => item.id === payAccountId)?.name ?? payAccountId;
-      setPayInvoice(null);
-      setMessage(
-        `${updated.invoiceNumber} — ${accountName}-এ ${METHOD_LABEL[payMethod]} হিসেবে Principal approval-এর জন্য পাঠানো হয়েছে। Approve হলে paid হবে এবং receipt generate হবে.`,
-      );
-      await load();
-    } catch (err) {
-      setPayError(userErrorMessage(err, 'Payment recording failed.'));
-    } finally {
-      setPayingId(null);
-    }
   };
 
   const openManual = () => {
@@ -518,8 +442,11 @@ export function InvoicingPanel() {
                         </td>
                         <td className="py-4 font-black text-school-blue">
                           ৳ {invoice.totalAmount.toLocaleString('en-BD')}
-                          {invoice.paidAmount > 0 && invoice.paidAmount < invoice.totalAmount && (
+                          {invoice.paidAmount > 0 && invoiceDue(invoice) > 0 && (
                             <span className="block text-[10px] text-emerald-600">Paid ৳ {invoice.paidAmount.toLocaleString('en-BD')}</span>
+                          )}
+                          {invoiceDue(invoice) > 0 && (
+                            <span className="block text-[10px] text-red-500">Due ৳ {invoiceDue(invoice).toLocaleString('en-BD')}</span>
                           )}
                         </td>
                         <td className="py-4">
@@ -549,11 +476,10 @@ export function InvoicingPanel() {
                           ) : (
                             <button
                               type="button"
-                              disabled={payingId === invoice.id}
                               onClick={() => openPayment(invoice)}
-                              className="px-4 py-2 bg-school-gold text-school-blue rounded-lg text-[9px] font-black uppercase tracking-widest disabled:opacity-60"
+                              className="px-4 py-2 bg-school-gold text-school-blue rounded-lg text-[9px] font-black uppercase tracking-widest"
                             >
-                              {payingId === invoice.id ? 'Saving...' : 'Collect Payment'}
+                              Collect Payment
                             </button>
                           )}
                         </td>
@@ -620,127 +546,19 @@ export function InvoicingPanel() {
         </motion.div>
       </div>
 
-      <AnimatePresence>
-        {payInvoice && (
-          <Modal
-            title="Collect Fee Payment"
-            onClose={() => {
-              setPayInvoice(null);
-              setPayError('');
-            }}
-          >
-            <form onSubmit={handleSubmitPayment} className="space-y-4">
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-                <p className="text-[10px] font-black text-school-gold uppercase tracking-widest">{payInvoice.invoiceNumber}</p>
-                <p className="text-sm font-black text-school-blue uppercase mt-1">{payInvoice.studentName}</p>
-                <p className="text-[10px] font-bold text-school-muted mt-0.5">
-                  {payInvoice.className}{payInvoice.section ? ` (${payInvoice.section})` : ''} • {formatBillingMonthLabel(payInvoice.billingMonth)}
-                </p>
-                <p className="text-lg font-black text-school-blue mt-2">
-                  ৳ {(payInvoice.totalAmount - payInvoice.paidAmount).toLocaleString('en-BD')}
-                  <span className="text-[10px] font-bold text-school-muted uppercase tracking-widest ml-2">Collectable</span>
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-school-muted uppercase tracking-widest">Received In Account</label>
-                <select
-                  value={payAccountId}
-                  onChange={(e) => handlePayAccountChange(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold outline-none focus:ring-2 ring-school-gold/20"
-                >
-                  <option value="">Select account...</option>
-                  {collectionAccounts.map((account) => (
-                    <option key={account.id} value={account.id}>
-                      {account.name} ({account.type})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-school-muted uppercase tracking-widest">Payment Mode</label>
-                <div className="grid grid-cols-1 gap-2">
-                  {(['cash', 'bank', 'mobile'] as CollectionMethod[]).map((method) => (
-                    <button
-                      key={method}
-                      type="button"
-                      onClick={() => setPayMethod(method)}
-                      className={cn(
-                        'px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest border text-left',
-                        payMethod === method
-                          ? 'bg-school-blue text-white border-school-blue'
-                          : 'bg-slate-50 text-school-muted border-slate-100',
-                      )}
-                    >
-                      {METHOD_LABEL[method]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {payMethod !== 'cash' && (
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-school-muted uppercase tracking-widest">
-                    Deposit Slip / Transaction No
-                  </label>
-                  <input
-                    type="text"
-                    value={payReference}
-                    onChange={(e) => setPayReference(e.target.value)}
-                    placeholder="e.g. DEP-778142"
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold outline-none focus:ring-2 ring-school-gold/20"
-                  />
-                </div>
-              )}
-
-              {payError && (
-                <div className="p-3 bg-red-50 border border-red-100 rounded-xl text-[11px] font-bold text-red-600">{payError}</div>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>
-                <input value={payDiscount} onChange={(event) => setPayDiscount(event.target.value)} placeholder="ছাড় (৳)" className="px-3 py-2 border rounded-xl text-xs font-bold" />
-                <select value={payReason} onChange={(event) => setPayReason(event.target.value)} className="px-3 py-2 border rounded-xl text-xs font-bold">
-                  <option value="">কারণ</option>
-                  <option>ভাই-বোন</option>
-                  <option>শিক্ষকের সন্তান</option>
-                  <option>আর্থিক অস্বচ্ছলতা</option>
-                  <option>মেধাবৃত্তি</option>
-                  <option>অন্যান্য</option>
-                </select>
-                <select value={payDiscountAccount} onChange={(event) => setPayDiscountAccount(event.target.value)} className="px-3 py-2 border rounded-xl text-xs font-bold">
-                  <option value="">ছাড়ের খাত</option>
-                  {accounts.filter((account) => account.type === 'nominal').map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
-                </select>
-              </div>
-              <p className="text-[10px] font-bold text-school-muted">
-                ছাড় না থাকলে ম্যানেজার অনুমোদন করেন। ছাড় থাকলে প্রিন্সিপাল অনুমোদন করেন।
-              </p>
-
-              <div className="flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPayInvoice(null);
-                    setPayError('');
-                  }}
-                  className="px-5 py-3 bg-slate-50 rounded-xl text-[10px] font-black uppercase"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={payingId === payInvoice.id}
-                  className="px-6 py-3 bg-school-blue text-white rounded-xl text-[10px] font-black uppercase disabled:opacity-60 flex items-center gap-2"
-                >
-                  {payingId === payInvoice.id && <Loader2 size={14} className="animate-spin" />}
-                  Send for Approval
-                </button>
-              </div>
-            </form>
-          </Modal>
-        )}
-      </AnimatePresence>
+      {payInvoice && (
+        <CollectFeeModal
+          invoice={payInvoice}
+          accounts={collectionAccounts}
+          nominalAccounts={accounts.filter((account) => account.type === 'nominal')}
+          onClose={() => setPayInvoice(null)}
+          onSubmitted={async (message) => {
+            setPayInvoice(null);
+            setMessage(message);
+            await load();
+          }}
+        />
+      )}
 
       <AnimatePresence>
         {showManual && (

@@ -25,6 +25,8 @@ import { showToast } from '../../lib/toast';
 import { prepareStampPhoto, STAMP_PHOTO } from '../../lib/imageUtils';
 import { fetchAccounts, ONLINE_PAYMENT_ACCOUNT_ID } from '../../lib/ledger';
 import { getCurrentActorLabel } from '../../lib/actor';
+import { dhakaToday } from '../../lib/utils';
+import { useT } from '../../i18n';
 import { CLASS_OPTIONS, GENDER_OPTIONS } from '../../lib/schoolConstants';
 import { SHIFT_OPTIONS } from '../../lib/shifts';
 import { DISCOUNT_REASONS, composeDiscountReason, discountReasonError } from '../../lib/discountReasons';
@@ -58,6 +60,7 @@ interface NewAdmissionModalProps {
 }
 
 export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps) {
+  const { t, n } = useT();
   const [feeItems, setFeeItems] = React.useState<FeeStructureItem[]>(DEFAULT_FEE_ITEMS);
   const [concessionAmount, setConcessionAmount] = React.useState('');
   const [concessionReasonCode, setConcessionReasonCode] = React.useState('');
@@ -65,6 +68,8 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
   const [discountAccountId, setDiscountAccountId] = React.useState('');
   const [paidAmountInput, setPaidAmountInput] = React.useState('');
   const [paidTouched, setPaidTouched] = React.useState(false);
+  const [dueDate, setDueDate] = React.useState('');
+  const [dueNote, setDueNote] = React.useState('');
   const [reduceOpen, setReduceOpen] = React.useState(false);
   const [reducedTuition, setReducedTuition] = React.useState('');
   const [tuitionDiscount, setTuitionDiscount] = React.useState('');
@@ -304,11 +309,15 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
     }
 
     if (paidTouched && (paidAmountInput.trim() === '' || !Number.isFinite(parseFloat(paidAmountInput)) || parseFloat(paidAmountInput) < 0)) {
-      focusField('paidAmount', 'আজ কত টাকা জমা দিলেন লিখুন (কিছু না দিলে 0 লিখুন)');
+      focusField('paidAmount', t('admit.paidInvalid'));
       return;
     }
     if (paidNum > totals.grandTotal) {
-      focusField('paidAmount', `জমার টাকা মোট টাকার (৳ ${totals.grandTotal.toLocaleString()}) চেয়ে বেশি হতে পারে না`);
+      focusField('paidAmount', t('admit.paidTooHigh', { total: n(totals.grandTotal) }));
+      return;
+    }
+    if (dueNum > 0 && dueDate && dueDate < dhakaToday()) {
+      focusField('dueDate', t('admit.dueDatePast'));
       return;
     }
 
@@ -410,6 +419,8 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
         feeItems: feeItemsForSave,
         discounts: activeDiscounts,
         paidAmount: paidNum,
+        dueDate: dueNum > 0 ? dueDate || undefined : undefined,
+        dueNote: dueNum > 0 ? dueNote || undefined : undefined,
         tuitionReduction: tuitionReduced
           ? {
               standardAmount: standardTuition,
@@ -913,27 +924,53 @@ export function NewAdmissionModal({ onClose, onCreated }: NewAdmissionModalProps
               </div>
 
               {/* Partial payment */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2" style={{ fontFamily: "'Anek Bangla', sans-serif" }}>
                 <FormInput
                   name="paidAmount"
-                  label="Paid Amount (আজ জমা) ৳ *"
+                  label={t('admit.paidNow')}
                   type="number"
                   value={paidTouched ? paidAmountInput : String(totals.grandTotal)}
                   onChange={(v) => {
                     setPaidTouched(true);
                     setPaidAmountInput(v);
-                    setFieldErrors((p) => { const n = { ...p }; delete n.paidAmount; return n; });
+                    setFieldErrors((p) => { const next = { ...p }; delete next.paidAmount; return next; });
                   }}
                   error={fieldErrors.paidAmount}
                 />
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-school-muted uppercase tracking-widest">Due (বাকি) ৳</label>
+                  <label className="text-[10px] font-black text-school-muted uppercase tracking-widest">{t('admit.dueRemaining')}</label>
                   <div className={cn('w-full px-4 py-2.5 rounded-xl text-sm font-black border', dueNum > 0 ? 'bg-red-50 border-red-200 text-red-600' : 'bg-slate-50 border-slate-100 text-school-muted')}>
-                    ৳ {dueNum.toLocaleString()}
+                    ৳ {n(dueNum)}
+                    <span className="ml-2 text-[10px] font-black uppercase tracking-widest">{dueNum > 0 ? t('status.partial') : t('status.paid')}</span>
                   </div>
                   {dueNum > 0 && (
-                    <p className="text-[10px] font-bold text-school-muted">অনুমোদনের পর বাকি টাকা শিক্ষার্থীর বকেয়া বিল (Invoice) হিসেবে দেখাবে</p>
+                    <p className="text-[10px] font-bold text-school-muted">{t('admit.dueHint')}</p>
                   )}
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-school-muted uppercase tracking-widest">{t('admit.dueDate')}</label>
+                  <input
+                    id="field-dueDate"
+                    type="date"
+                    value={dueDate}
+                    disabled={dueNum <= 0}
+                    onChange={(event) => {
+                      setDueDate(event.target.value);
+                      setFieldErrors((prev) => { const next = { ...prev }; delete next.dueDate; return next; });
+                    }}
+                    className={cn('w-full px-4 py-2.5 border rounded-xl text-xs font-bold outline-none focus:ring-2', fieldErrors.dueDate ? 'border-red-500 ring-2 ring-red-300 bg-red-50' : 'bg-slate-50 border-slate-100 ring-school-gold/20')}
+                  />
+                  {fieldErrors.dueDate && <p className="text-[11px] font-bold text-red-600">{fieldErrors.dueDate}</p>}
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-school-muted uppercase tracking-widest">{t('admit.dueNote')}</label>
+                  <input
+                    id="field-dueNote"
+                    value={dueNote}
+                    disabled={dueNum <= 0}
+                    onChange={(event) => setDueNote(event.target.value)}
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold outline-none focus:ring-2 ring-school-gold/20"
+                  />
                 </div>
               </div>
             </section>

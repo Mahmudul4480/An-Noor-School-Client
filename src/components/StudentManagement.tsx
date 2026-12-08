@@ -12,6 +12,7 @@ import {
   X,
   Loader2,
   Pencil,
+  Wallet,
 } from 'lucide-react';
 import { getCurrentActorLabel } from '../lib/actor';
 import { cn } from '../lib/utils';
@@ -27,9 +28,13 @@ import { fetchStudents, filterStudents, importStudents, updateStudent } from '..
 import { fetchAccounts } from '../lib/ledger';
 import { NewAdmissionModal } from './accounts/NewAdmissionModal';
 import { AdmissionReceiptModal } from './accounts/AdmissionReceiptModal';
+import { StudentFeeLedger } from './accounts/StudentFeeLedger';
+import { useT } from '../i18n';
 
 export function StudentManagement() {
+  const { t } = useT();
   const [students, setStudents] = React.useState<Student[]>([]);
+  const [ledgerStudent, setLedgerStudent] = React.useState<Student | null>(null);
   const [searchTerm, setSearchTerm] = React.useState('');
   const [loading, setLoading] = React.useState(true);
   const [uploading, setUploading] = React.useState(false);
@@ -364,6 +369,14 @@ export function StudentManagement() {
                         <div className="flex justify-end gap-2 text-school-blue">
                           <button
                             type="button"
+                            onClick={() => setLedgerStudent(student)}
+                            className="p-2 hover:bg-white rounded-lg transition-colors border border-transparent hover:border-slate-200"
+                            title={t('fee.ledger')}
+                          >
+                            <Wallet size={14} className="text-school-gold" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => openEdit(student)}
                             className="p-2 hover:bg-white rounded-lg transition-colors border border-transparent hover:border-slate-200"
                             title="Edit / Correct Info"
@@ -597,6 +610,7 @@ export function StudentManagement() {
           </motion.div>
         )}
       </AnimatePresence>
+      {ledgerStudent && <StudentFeeLedger student={ledgerStudent} onClose={() => setLedgerStudent(null)} />}
     </div>
   );
 }
