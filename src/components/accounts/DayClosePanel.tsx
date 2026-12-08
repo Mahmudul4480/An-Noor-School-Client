@@ -122,11 +122,11 @@ export function DayClosePanel() {
           <>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
               {[
-                { label: 'Today Income', value: summary.totalIncome, icon: <ArrowUpRight size={18} />, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-                { label: 'Today Expense', value: summary.totalExpense, icon: <ArrowDownRight size={18} />, color: 'text-red-500', bg: 'bg-red-50' },
-                { label: 'Net Cash Flow', value: summary.netCash, icon: <Wallet size={18} />, color: 'text-school-blue', bg: 'bg-blue-50' },
+                { label: 'Today Income', value: summary.totalIncome, icon: <ArrowUpRight size={18} />, color: 'text-[#15803d]', bg: 'bg-[#f0fdf4]', accent: 'border-l-4 border-[#15803d]' },
+                { label: 'Today Expense', value: summary.totalExpense, icon: <ArrowDownRight size={18} />, color: 'text-[#b91c1c]', bg: 'bg-[#fef2f2]', accent: 'border-l-4 border-[#b91c1c]' },
+                { label: 'Net Cash Flow', value: summary.netCash, icon: <Wallet size={18} />, color: 'text-[#1E3A8A]', bg: 'bg-[#FFF7E3]', accent: 'border-l-4 border-[#FBBF24]' },
               ].map((stat) => (
-                <div key={stat.label} className="p-5 rounded-2xl border border-slate-100 flex items-center gap-4">
+                <div key={stat.label} className={cn('p-5 rounded-2xl border border-slate-100 flex items-center gap-4', stat.accent)}>
                   <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center', stat.bg, stat.color)}>{stat.icon}</div>
                   <div>
                     <p className="text-[9px] font-black text-school-muted uppercase tracking-widest">{stat.label}</p>
@@ -143,9 +143,9 @@ export function DayClosePanel() {
                   <tr className="bg-slate-50 text-school-muted font-black uppercase tracking-widest">
                     <th className="p-3">Account</th>
                     <th className="p-3">Type</th>
-                    <th className="p-3 text-right">Today Income</th>
-                    <th className="p-3 text-right">Today Expense</th>
-                    <th className="p-3 text-right">Current Balance</th>
+                    <th className="p-3 text-right text-[#15803d]">Today Income</th>
+                    <th className="p-3 text-right text-[#b91c1c]">Today Expense</th>
+                    <th className="p-3 text-right text-[#1E3A8A]">Current Balance</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
@@ -153,9 +153,9 @@ export function DayClosePanel() {
                     <tr key={row.accountId}>
                       <td className="p-3 font-black text-school-blue">{row.accountName}</td>
                       <td className="p-3 uppercase text-school-muted">{row.accountType}</td>
-                      <td className="p-3 text-right text-emerald-600 font-bold">৳ {row.todayIncome.toLocaleString()}</td>
-                      <td className="p-3 text-right text-red-500 font-bold">৳ {row.todayExpense.toLocaleString()}</td>
-                      <td className={cn('p-3 text-right font-black', row.balance < 0 ? 'text-red-600' : 'text-school-blue')}>
+                      <td className="p-3 text-right text-[#15803d] font-bold">৳ {row.todayIncome.toLocaleString()}</td>
+                      <td className="p-3 text-right text-[#b91c1c] font-bold">৳ {row.todayExpense.toLocaleString()}</td>
+                      <td className={cn('p-3 text-right font-black', row.balance < 0 ? 'text-[#b91c1c]' : 'text-[#1E3A8A]')}>
                         {formatSignedBdt(row.balance)}
                       </td>
                     </tr>
@@ -226,9 +226,9 @@ export function DayClosePanel() {
             <h4 className="text-base font-black text-school-blue">দিন ক্লোজের অনুরোধ নিশ্চিত করুন</h4>
             <p className="text-xs text-school-muted mt-1">তারিখ: <b>{dateLabel}</b>। অনুরোধটি Principal-এর কাছে অনুমোদনের জন্য যাবে; অনুমোদনের পর দিনটি লক হবে।</p>
             <div className="grid grid-cols-3 gap-2 mt-4 text-center">
-              <div className="p-3 rounded-xl bg-emerald-50"><p className="text-[10px] text-school-muted">আজকের আয়</p><p className="font-black text-emerald-600">{bdt(summary.totalIncome)}</p></div>
-              <div className="p-3 rounded-xl bg-red-50"><p className="text-[10px] text-school-muted">আজকের খরচ</p><p className="font-black text-red-500">{bdt(summary.totalExpense)}</p></div>
-              <div className="p-3 rounded-xl bg-slate-50"><p className="text-[10px] text-school-muted">নেট</p><p className="font-black text-school-blue">{formatSignedBdt(summary.netCash)}</p></div>
+              <div className="p-3 rounded-xl bg-[#f0fdf4] border-l-4 border-[#15803d]"><p className="text-[10px] text-school-muted">আজকের আয়</p><p className="font-black text-[#15803d]">{bdt(summary.totalIncome)}</p></div>
+              <div className="p-3 rounded-xl bg-[#fef2f2] border-l-4 border-[#b91c1c]"><p className="text-[10px] text-school-muted">আজকের খরচ</p><p className="font-black text-[#b91c1c]">{bdt(summary.totalExpense)}</p></div>
+              <div className="p-3 rounded-xl bg-[#FFF7E3] border-l-4 border-[#FBBF24]"><p className="text-[10px] text-school-muted">নেট</p><p className="font-black text-[#1E3A8A]">{formatSignedBdt(summary.netCash)}</p></div>
             </div>
             <p className="text-[11px] font-black text-school-blue mt-4 mb-2">অ্যাকাউন্টভিত্তিক ক্লোজিং ব্যালেন্স</p>
             <table className="w-full text-[11px]">
@@ -236,7 +236,7 @@ export function DayClosePanel() {
                 {summary.accountSnapshots.map((row) => (
                   <tr key={row.accountId}>
                     <td className="py-1.5 font-bold">{row.accountName}</td>
-                    <td className="py-1.5 text-right font-black">{formatSignedBdt(row.balance)}</td>
+                    <td className={cn('py-1.5 text-right font-black', row.balance < 0 ? 'text-[#b91c1c]' : 'text-[#1E3A8A]')}>{formatSignedBdt(row.balance)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1,10 +1,10 @@
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 
-const FONT = "https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;600;700&display=swap";
+export const PRINT_FONT = "https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;600;700&display=swap";
 
 export function printableDocument(title: string, body: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${FONT}">
+  return `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${PRINT_FONT}">
 <style>
   @page { size: A4 portrait; margin: 8mm; }
   body { font-family: 'Anek Bangla', sans-serif; color: #1e3a8a; margin: 0; }
@@ -20,9 +20,10 @@ export function printableDocument(title: string, body: string): string {
 </style></head><body><h1>${title}</h1>${body}</body></html>`;
 }
 
-export async function downloadHtmlPdf(filename: string, html: string): Promise<void> {
+export async function downloadHtmlPdf(filename: string, html: string, options?: { fit?: 'multi' | 'single' }): Promise<void> {
+  const single = options?.fit === 'single';
   const iframe = document.createElement('iframe');
-  iframe.style.cssText = 'position:fixed;left:-12000px;top:0;width:794px;border:0;';
+  iframe.style.cssText = `position:fixed;left:-12000px;top:0;width:794px;${single ? 'height:1123px;' : ''}border:0;`;
   document.body.appendChild(iframe);
   try {
     await new Promise<void>((resolve) => {
@@ -37,14 +38,25 @@ export async function downloadHtmlPdf(filename: string, html: string): Promise<v
     const pageWidth = 210;
     const pageHeight = 297;
     const imageHeight = (canvas.height * pageWidth) / canvas.width;
+    const image = canvas.toDataURL('image/jpeg', 0.92);
+    if (single) {
+      if (imageHeight <= pageHeight) {
+        pdf.addImage(image, 'JPEG', 0, 0, pageWidth, imageHeight);
+      } else {
+        const width = pageWidth * (pageHeight / imageHeight);
+        pdf.addImage(image, 'JPEG', (pageWidth - width) / 2, 0, width, pageHeight);
+      }
+      pdf.save(filename);
+      return;
+    }
     let heightLeft = imageHeight;
     let position = 0;
-    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, position, pageWidth, imageHeight);
+    pdf.addImage(image, 'JPEG', 0, position, pageWidth, imageHeight);
     heightLeft -= pageHeight;
     while (heightLeft > 0) {
       position = heightLeft - imageHeight;
       pdf.addPage();
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, position, pageWidth, imageHeight);
+      pdf.addImage(image, 'JPEG', 0, position, pageWidth, imageHeight);
       heightLeft -= pageHeight;
     }
     pdf.save(filename);
