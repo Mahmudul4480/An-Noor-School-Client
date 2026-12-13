@@ -926,37 +926,87 @@ export const facilities = {
 
 /**
  * Faculty cards on the public Teachers page, under the Principal.
- * Leave this empty until the school provides real names. Do not invent teachers.
+ * Names and designations are exactly as printed on the school's staff directory sheets.
+ * No blood group and no ID numbers are published. Non-teaching staff are not listed here.
  *
  * To add a teacher:
- * 1. Export a 4:5 portrait as WebP, 400×500 px.
+ * 1. Export a 4:5 portrait as WebP, 400×500 px, cropped inside any frame (no border).
  * 2. Save it at public/site/teachers/<slug>.webp
- *    (for example public/site/teachers/full-name.webp).
  * 3. Append an entry. `photo` is the public URL of that file.
  *
- *    { name: 'Full Name', subject: 'English', photo: '/site/teachers/full-name.webp' }
+ *    { name: 'Full Name', subject: 'Class Teacher', group: 'teachers', photo: '/site/teachers/full-name.webp' }
  *
- * `photo` is optional. Omit it to show initials in the portrait frame until the
- * file exists. An empty array shows the "Our teachers" heading and four
- * "Coming soon" frames — no guessed names.
+ * `group` drives the filter tabs: 'coordinators' | 'teachers' | 'arabic-hifz'.
+ * `photo` is optional. Omit it to show initials in the portrait frame until the file exists.
+ * An empty array shows the "Our teachers" heading and four "Coming soon" frames.
  * The Managing Partner is not part of this list; that portrait stays on About.
  */
+export type TeacherGroup = 'coordinators' | 'teachers' | 'arabic-hifz';
+
 export type Teacher = {
   name: string;
+  /** Designation shown under the name, for example "Class Teacher" or "Hifz Teacher". */
   subject: string;
+  group?: TeacherGroup;
   photo?: string;
 };
 
-export const teachers: Teacher[] = [];
+export const teachers: Teacher[] = [
+  { name: 'Afroza Khanam', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/afroza-khanam.webp' },
+  { name: 'Tusnuva Kamal Tofa', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/tusnuva-kamal-tofa.webp' },
+  { name: 'Rubi Akter', subject: 'Assistant Coordinator', group: 'coordinators', photo: '/site/teachers/rubi-akter.webp' },
+  { name: 'Tahera Sultana', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/tahera-sultana.webp' },
+  { name: 'Jolekha Tul Ferdous', subject: 'Assistant Coordinator', group: 'coordinators', photo: '/site/teachers/jolekha-tul-ferdous.webp' },
+  { name: 'Syeda Sumaia Mohiuddin', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/syeda-sumaia-mohiuddin.webp' },
+  { name: 'Fatema Fariha', subject: 'Class Teacher', group: 'teachers', photo: '/site/teachers/fatema-fariha.webp' },
+  { name: 'Nure Jannat', subject: 'Teacher', group: 'teachers', photo: '/site/teachers/nure-jannat.webp' },
+  { name: 'Swapnil Banik', subject: 'Teacher', group: 'teachers', photo: '/site/teachers/swapnil-banik.webp' },
+  { name: 'Jenifa Haque Chowdhury', subject: 'Teacher', group: 'teachers', photo: '/site/teachers/jenifa-haque-chowdhury.webp' },
+  { name: 'Nafisa Nawal Khan', subject: 'Teacher', group: 'teachers', photo: '/site/teachers/nafisa-nawal-khan.webp' },
+  { name: 'Suraiatull Jannat Tapsin', subject: 'Arabic Assistant Teacher', group: 'arabic-hifz', photo: '/site/teachers/suraiatull-jannat-tapsin.webp' },
+  { name: 'Fahmida Akter', subject: 'Arabic Coordinator', group: 'coordinators', photo: '/site/teachers/fahmida-akter.webp' },
+  { name: 'Sumaiya Irfat Anika', subject: 'Assistant Coordinator', group: 'coordinators', photo: '/site/teachers/sumaiya-irfat-anika.webp' },
+  { name: 'Raisa Hoque Bushra', subject: 'Teacher', group: 'teachers', photo: '/site/teachers/raisa-hoque-bushra.webp' },
+  { name: 'Ruhul Amin', subject: 'Hifz Teacher', group: 'arabic-hifz', photo: '/site/teachers/ruhul-amin.webp' },
+  { name: 'Sanzida Naznin', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/sanzida-naznin.webp' },
+  { name: 'Nusrat Jahan Rimi', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/nusrat-jahan-rimi.webp' },
+  { name: 'Shamima Siddiqua', subject: 'Class Teacher', group: 'teachers', photo: '/site/teachers/shamima-siddiqua.webp' },
+  { name: 'Israt Jahan Mili', subject: 'Class Teacher', group: 'teachers', photo: '/site/teachers/israt-jahan-mili.webp' },
+  { name: 'Rupa Chowdhury', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/rupa-chowdhury.webp' },
+  { name: 'Shaila Akther Nowrin', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/shaila-akther-nowrin.webp' },
+  { name: 'Jisrat Alam Mumu', subject: 'Class Teacher', group: 'teachers', photo: '/site/teachers/jisrat-alam-mumu.webp' },
+  { name: 'Nujhat Tabassum', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/nujhat-tabassum.webp' },
+  { name: 'Shahida Afrin', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/shahida-afrin.webp' },
+  { name: 'Abhishek Sharma', subject: 'PT & Karate Teacher', group: 'teachers', photo: '/site/teachers/abhishek-sharma.webp' },
+  { name: 'Mahmudul Hassan', subject: 'Arabic Teacher', group: 'arabic-hifz', photo: '/site/teachers/mahmudul-hassan.webp' },
+  { name: 'Abrar Mohamed', subject: 'Arabic Teacher', group: 'arabic-hifz', photo: '/site/teachers/abrar-mohamed.webp' },
+  { name: 'Sabnam Mostary', subject: 'Hafaza', group: 'arabic-hifz', photo: '/site/teachers/sabnam-mostary.webp' },
+  { name: 'Tanzila Islam', subject: 'Class Teacher', group: 'teachers', photo: '/site/teachers/tanzila-islam.webp' },
+  { name: 'Nanditha Dev', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/nanditha-dev.webp' },
+  { name: 'Amir Hamza', subject: 'Hafez', group: 'arabic-hifz', photo: '/site/teachers/amir-hamza.webp' },
+  { name: 'Abdullah', subject: 'Hafez', group: 'arabic-hifz', photo: '/site/teachers/abdullah.webp' },
+  { name: 'Nasrin Akter', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/nasrin-akter.webp' },
+  { name: 'Shuvrana Jahan', subject: 'Class Teacher', group: 'teachers', photo: '/site/teachers/shuvrana-jahan.webp' },
+  { name: 'Zannatul Ferdous', subject: 'Arabic Teacher', group: 'arabic-hifz', photo: '/site/teachers/zannatul-ferdous.webp' },
+  { name: 'Prianka Deb', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/prianka-deb.webp' },
+  { name: 'Rashedul Hoque Rafi', subject: 'Hafez', group: 'arabic-hifz', photo: '/site/teachers/rashedul-hoque-rafi.webp' },
+  { name: 'Jeba Tasnia', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/jeba-tasnia.webp' },
+];
 
 export const teachersPage = {
   kicker: 'Teachers',
   title: 'The people children will know',
   titleBn: 'শিক্ষকমণ্ডলী',
-  lede: 'The Principal is named. Teacher portraits will appear when the school provides them. The photographs further down are real gatherings, without invented names.',
+  lede: 'The Principal, the coordinators, and the teachers children will meet each day. The photographs further down are real gatherings.',
   directoryTitle: 'Our teachers',
   directoryNote:
-    'Each teacher’s photograph, name, and subject will be shown here when the school provides them. Until then, no name on this page is guessed.',
+    'Coordinators, class teachers, and Arabic and Hifz teachers of An-Noor International School, with the designation each one holds.',
+  filters: [
+    { id: 'all', label: 'All' },
+    { id: 'coordinators', label: 'Coordinators' },
+    { id: 'teachers', label: 'Teachers' },
+    { id: 'arabic-hifz', label: 'Arabic & Hifz' },
+  ] as { id: 'all' | TeacherGroup; label: string }[],
   comingSoon: 'Coming soon',
   comingSoonBn: 'শিগগিরই',
   galleryTitle: 'Together',
