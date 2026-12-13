@@ -925,9 +925,9 @@ export const facilities = {
 };
 
 /**
- * Faculty cards on the public Teachers page, under the Principal.
+ * Faculty and staff cards on the public Teachers page, under the Principal.
  * Names and designations are exactly as printed on the school's staff directory sheets.
- * No blood group and no ID numbers are published. Non-teaching staff are not listed here.
+ * No blood group and no ID numbers are published. Non-teaching staff are listed with group 'staff'.
  *
  * To add a teacher:
  * 1. Export a 4:5 portrait as WebP, 400×500 px, cropped inside any frame (no border).
@@ -936,12 +936,12 @@ export const facilities = {
  *
  *    { name: 'Full Name', subject: 'Class Teacher', group: 'teachers', photo: '/site/teachers/full-name.webp' }
  *
- * `group` drives the filter tabs: 'coordinators' | 'teachers' | 'arabic-hifz'.
+ * `group` drives the filter tabs: 'coordinators' | 'teachers' | 'arabic-hifz' | 'staff'.
  * `photo` is optional. Omit it to show initials in the portrait frame until the file exists.
  * An empty array shows the "Our teachers" heading and four "Coming soon" frames.
  * The Managing Partner is not part of this list; that portrait stays on About.
  */
-export type TeacherGroup = 'coordinators' | 'teachers' | 'arabic-hifz';
+export type TeacherGroup = 'coordinators' | 'teachers' | 'arabic-hifz' | 'staff';
 
 export type Teacher = {
   name: string;
@@ -967,6 +967,7 @@ export const teachers: Teacher[] = [
   { name: 'Fahmida Akter', subject: 'Arabic Coordinator', group: 'coordinators', photo: '/site/teachers/fahmida-akter.webp' },
   { name: 'Sumaiya Irfat Anika', subject: 'Assistant Coordinator', group: 'coordinators', photo: '/site/teachers/sumaiya-irfat-anika.webp' },
   { name: 'Raisa Hoque Bushra', subject: 'Teacher', group: 'teachers', photo: '/site/teachers/raisa-hoque-bushra.webp' },
+  { name: 'Md. Eyasin Mridha Sazzad', subject: 'Manager', group: 'staff', photo: '/site/teachers/md-eyasin-mridha-sazzad.webp' },
   { name: 'Ruhul Amin', subject: 'Hifz Teacher', group: 'arabic-hifz', photo: '/site/teachers/ruhul-amin.webp' },
   { name: 'Sanzida Naznin', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/sanzida-naznin.webp' },
   { name: 'Nusrat Jahan Rimi', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/nusrat-jahan-rimi.webp' },
@@ -982,6 +983,8 @@ export const teachers: Teacher[] = [
   { name: 'Abrar Mohamed', subject: 'Arabic Teacher', group: 'arabic-hifz', photo: '/site/teachers/abrar-mohamed.webp' },
   { name: 'Sabnam Mostary', subject: 'Hafaza', group: 'arabic-hifz', photo: '/site/teachers/sabnam-mostary.webp' },
   { name: 'Tanzila Islam', subject: 'Class Teacher', group: 'teachers', photo: '/site/teachers/tanzila-islam.webp' },
+  { name: 'Rishad Hossen', subject: 'Peon', group: 'staff', photo: '/site/teachers/rishad-hossen.webp' },
+  { name: 'Nasar Uddin Shipon', subject: 'Manager', group: 'staff', photo: '/site/teachers/nasar-uddin-shipon.webp' },
   { name: 'Nanditha Dev', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/nanditha-dev.webp' },
   { name: 'Amir Hamza', subject: 'Hafez', group: 'arabic-hifz', photo: '/site/teachers/amir-hamza.webp' },
   { name: 'Abdullah', subject: 'Hafez', group: 'arabic-hifz', photo: '/site/teachers/abdullah.webp' },
@@ -990,6 +993,7 @@ export const teachers: Teacher[] = [
   { name: 'Zannatul Ferdous', subject: 'Arabic Teacher', group: 'arabic-hifz', photo: '/site/teachers/zannatul-ferdous.webp' },
   { name: 'Prianka Deb', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/prianka-deb.webp' },
   { name: 'Rashedul Hoque Rafi', subject: 'Hafez', group: 'arabic-hifz', photo: '/site/teachers/rashedul-hoque-rafi.webp' },
+  { name: 'Md. Sajjadur Rahman', subject: 'Executive', group: 'staff', photo: '/site/teachers/md-sajjadur-rahman.webp' },
   { name: 'Jeba Tasnia', subject: 'Assistant Teacher', group: 'teachers', photo: '/site/teachers/jeba-tasnia.webp' },
 ];
 
@@ -997,15 +1001,16 @@ export const teachersPage = {
   kicker: 'Teachers',
   title: 'The people children will know',
   titleBn: 'শিক্ষকমণ্ডলী',
-  lede: 'The Principal, the coordinators, and the teachers children will meet each day. The photographs further down are real gatherings.',
-  directoryTitle: 'Our teachers',
+  lede: 'The Principal, the coordinators, the teachers, and the staff children will meet each day. The photographs further down are real gatherings.',
+  directoryTitle: 'Our teachers & staff',
   directoryNote:
-    'Coordinators, class teachers, and Arabic and Hifz teachers of An-Noor International School, with the designation each one holds.',
+    'Coordinators, class teachers, Arabic and Hifz teachers, and staff of An-Noor International School, with the designation each one holds.',
   filters: [
     { id: 'all', label: 'All' },
     { id: 'coordinators', label: 'Coordinators' },
     { id: 'teachers', label: 'Teachers' },
     { id: 'arabic-hifz', label: 'Arabic & Hifz' },
+    { id: 'staff', label: 'Staff' },
   ] as { id: 'all' | TeacherGroup; label: string }[],
   comingSoon: 'Coming soon',
   comingSoonBn: 'শিগগিরই',

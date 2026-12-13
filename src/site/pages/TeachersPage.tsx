@@ -143,7 +143,7 @@ export default function TeachersPage() {
           <div
             className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0"
             role="toolbar"
-            aria-label="Filter teachers"
+            aria-label="Filter teachers and staff"
           >
             {teachersPage.filters.map((item) => (
               <button
