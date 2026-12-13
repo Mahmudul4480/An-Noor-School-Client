@@ -1,5 +1,6 @@
+import { useMemo, useState } from 'react';
 import { User } from 'lucide-react';
-import { seo, site, teacherMoments, teachers, teachersPage, type Teacher } from '../content';
+import { seo, site, teacherMoments, teachers, teachersPage, type Teacher, type TeacherGroup } from '../content';
 import { Seo } from '../seo';
 import { HoverCard } from '../components/kit';
 import { CreamCard, PageHero } from '../components/ui';
@@ -65,7 +66,7 @@ function TeacherCard({ teacher }: { teacher: Teacher }) {
               alt={`Portrait of ${teacher.name}, ${teacher.subject}.`}
               width={TEACHER_PHOTO.width}
               height={TEACHER_PHOTO.height}
-              className="absolute inset-0 h-full w-full object-cover object-center"
+              className="absolute inset-0 h-full w-full object-cover object-top"
               loading="lazy"
               decoding="async"
             />
@@ -91,7 +92,14 @@ function TeacherCard({ teacher }: { teacher: Teacher }) {
 }
 
 export default function TeachersPage() {
-  const faculty = teachers.filter((teacher) => teacher.name.trim() && teacher.subject.trim());
+  const faculty = useMemo(() => teachers.filter((teacher) => teacher.name.trim() && teacher.subject.trim()), []);
+  const [filter, setFilter] = useState<'all' | TeacherGroup>('all');
+  const visible = useMemo(
+    () => (filter === 'all' ? faculty : faculty.filter((teacher) => teacher.group === filter)),
+    [faculty, filter],
+  );
+  const countFor = (id: 'all' | TeacherGroup) =>
+    id === 'all' ? faculty.length : faculty.filter((teacher) => teacher.group === id).length;
   return (
     <>
       <Seo title={seo.teachers.title} description={seo.teachers.description} path={seo.teachers.path} />
@@ -131,6 +139,27 @@ export default function TeachersPage() {
         <CreamCard className="mt-4">
           <p className="max-w-2xl text-base leading-relaxed text-navy-deep/85">{teachersPage.directoryNote}</p>
         </CreamCard>
+        {faculty.length > 0 && (
+          <div
+            className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0"
+            role="toolbar"
+            aria-label="Filter teachers and staff"
+          >
+            {teachersPage.filters.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={filter === item.id}
+                onClick={() => setFilter(item.id)}
+                className={`min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${
+                  filter === item.id ? 'bg-navy text-white' : 'border border-navy/15 bg-white text-navy'
+                }`}
+              >
+                {item.label} <span className={filter === item.id ? 'text-white/75' : 'text-navy/60'}>({countFor(item.id)})</span>
+              </button>
+            ))}
+          </div>
+        )}
         <ul className="mt-6 grid list-none grid-cols-2 gap-3 p-0 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
           {faculty.length === 0
             ? Array.from({ length: COMING_SOON_FRAMES }, (_, index) => (
@@ -138,7 +167,7 @@ export default function TeachersPage() {
                   <ComingSoonCard />
                 </li>
               ))
-            : faculty.map((teacher, index) => (
+            : visible.map((teacher, index) => (
                 <li key={`${teacher.name}-${teacher.subject}-${index}`}>
                   <TeacherCard teacher={teacher} />
                 </li>
