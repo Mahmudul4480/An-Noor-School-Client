@@ -11,14 +11,12 @@ const COMING_SOON_FRAMES = 4;
 /** Recommended source size, documented on `teachers` in content.ts. */
 const TEACHER_PHOTO = { width: 400, height: 500 };
 
-const portraitFrame =
-  'relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-gradient-to-b from-[#e8ebf8] to-[#fff6df]';
-
 /**
- * Crop tuned for /site/principal-card.webp so the face sits in the 4:5 frame.
- * Keep these offsets — object-cover recenters the face badly.
+ * Frame matches the 900×1158 principal cutout (/site/principal-card.webp),
+ * so the whole portrait — head, hijab and shoulders — is shown without zoom or crop.
  */
-const principalCrop = 'absolute left-[-21%] top-[2%] h-auto w-[154%] max-w-none';
+const principalFrame =
+  'relative aspect-[900/1158] w-full overflow-hidden rounded-2xl bg-gradient-to-b from-[#e8ebf8] to-[#fff6df]';
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -114,13 +112,13 @@ export default function TeachersPage() {
 
       <section className="mx-auto max-w-[1200px] px-4 py-14 sm:px-6" aria-labelledby="principal-heading">
         <CreamCard className="mx-auto flex max-w-2xl flex-col items-center text-center">
-          <div className={`${portraitFrame} w-full max-w-lg`}>
+          <div className={`${principalFrame} max-w-md`}>
             <img
               src="/site/principal-card.webp"
               alt={`Portrait of ${site.principal.name}, Principal.`}
               width={900}
               height={1158}
-              className={principalCrop}
+              className="absolute inset-0 h-full w-full object-contain object-top"
               loading="lazy"
               decoding="async"
             />
