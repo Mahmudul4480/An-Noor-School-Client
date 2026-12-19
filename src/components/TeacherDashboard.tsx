@@ -183,6 +183,15 @@ function TeacherDashboardInner({ activeTab, onTabChange }: { activeTab?: string;
             {staff ? `${staff.designation || staff.category}${staff.employeeId ? ` • ${staff.employeeId}` : ''}` : 'আপনার লগইন ইমেইলের সাথে কোনো স্টাফ প্রোফাইল মেলেনি। Principal/Accounts-কে স্টাফ প্রোফাইলে ইমেইল যোগ করতে বলুন।'}
           </p>
           <CoordinatorClassTags classes={coordinatorClasses} />
+          {allDuties.filter((d) => d.status === 'active').length > 0 && (
+            <div className="flex flex-wrap gap-2 mt-3">
+              {allDuties.filter((d) => d.status === 'active').map((d) => (
+                <span key={d.id} className="inline-flex items-center px-3 py-1.5 rounded-full bg-slate-50 border border-school-border text-[10px] font-black text-school-blue">
+                  {dutyLabel(d.kind)}{d.className ? ` · ${classSectionLabel(d.className, d.section)}` : ''}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

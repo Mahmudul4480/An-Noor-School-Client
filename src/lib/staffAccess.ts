@@ -43,6 +43,7 @@ function normalizeGrant(raw: Partial<StaffAccessGrant>, fallbackId?: string): St
     className: raw.className,
     section: raw.section,
     uid: raw.uid,
+    staffId: raw.staffId,
     grantedBy: raw.grantedBy || 'Principal Office',
     grantedByEmail: raw.grantedByEmail,
     grantedAt: toIsoString(raw.grantedAt),
@@ -229,6 +230,7 @@ export async function createTeacherAccount(input: {
     className: input.className.trim(),
     section: input.section?.trim() || '',
     uid: login.uid,
+    staffId: login.uid,
     grantedBy: getCurrentActorLabel('Manager'),
     grantedByEmail: getCurrentActor().email || undefined,
     grantedAt: new Date().toISOString(),
@@ -257,7 +259,7 @@ export async function reviewTeacherAccount(email: string, action: 'approved' | '
   }
   if (action === 'approved') {
     const { ensureTeacherStaff } = await import('./staff');
-    await ensureTeacherStaff({
+    const staffId = await ensureTeacherStaff({
       email: grant.email,
       name: grant.name,
       mobile: grant.mobile,
@@ -267,6 +269,7 @@ export async function reviewTeacherAccount(email: string, action: 'approved' | '
       grantedBy: getCurrentActorLabel('Principal Office'),
       grantedAt: new Date().toISOString(),
     });
+    await persistGrant({ ...grant, status, note: note?.trim() || grant.note, staffId });
   }
   await writeActivity({
     action: action === 'approved' ? 'approve' : 'reject',

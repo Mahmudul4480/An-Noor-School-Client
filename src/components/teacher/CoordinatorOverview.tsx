@@ -19,7 +19,7 @@ export function CoordinatorOverview({ coordinator }: { coordinator: StaffMember 
     let alive = true;
     (async () => {
       try {
-        const people = await fetchStaffMembers();
+        const people = await fetchStaffMembers().catch(() => [coordinator]);
         const today = dhakaToday();
         const next = await Promise.all(duties.map(async (duty) => {
           const label = classSectionLabel(duty.className, duty.section);

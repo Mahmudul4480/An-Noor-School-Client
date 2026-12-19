@@ -33,6 +33,9 @@ beforeEach(async () => {
     await setDoc(doc(db, 'expenses/exp-1'), { approvalStatus: 'pending', amount: 50 });
     await setDoc(doc(db, 'ledgerEntries/le-1'), { amount: 50, type: 'credit' });
     await setDoc(doc(db, 'schoolStaff/stf-1'), { status: 'pending_approval', name: 'New Teacher' });
+    await setDoc(doc(db, 'schoolStaff/teacherUid'), { status: 'active', name: 'Own Teacher', email: 't@school.com', track: 'teacher' });
+    await setDoc(doc(db, 'schoolStaff/stf-other'), { status: 'active', name: 'Other Teacher', email: 'other@school.com', track: 'teacher' });
+    await setDoc(doc(db, 'schoolStaff/legacy-t'), { status: 'active', name: 'Legacy Teacher', email: 't@school.com', track: 'teacher' });
     await setDoc(doc(db, 'schoolSettings/main'), { name: 'An-Noor' });
     await setDoc(doc(db, 'teacherAccess/t@school.com'), { keys: ['S:Play|Rawdah', 'C:Class 3'] });
     await setDoc(doc(db, 'studentRoster/R-1'), { studentId: 'R-1', name: 'a', class: 'Play', section: 'Rawdah', roll: '1', status: 'Active' });
@@ -161,11 +164,62 @@ describe('staff hiring / coordinators', () => {
     await assertSucceeds(updateDoc(doc(ctx.principal, 'schoolStaff/stf-1'), { status: 'active' }));
     await assertSucceeds(setDoc(doc(ctx.principal, 'users/newTeacher'), { role: 'teacher' }));
   });
-  it('teacher reads staff + writes evaluation', async () => {
-    await assertSucceeds(getDocs(collection(ctx.teacher, 'schoolStaff')));
+  it('teacher writes evaluation', async () => {
     await assertSucceeds(setDoc(doc(ctx.teacher, 'coordinatorEvaluations/e1'), { score: 1 }));
   });
   it('teacher cannot write staff', () => assertFails(updateDoc(doc(ctx.teacher, 'schoolStaff/stf-1'), { status: 'active' })));
+});
+
+describe('teacher schoolStaff is own-doc only', () => {
+  it('active teacher gets own schoolStaff/{uid}', () =>
+    assertSucceeds(getDoc(doc(ctx.teacher, 'schoolStaff/teacherUid'))));
+  it('active teacher gets own legacy staff doc when email matches', () =>
+    assertSucceeds(getDoc(doc(ctx.teacher, 'schoolStaff/legacy-t'))));
+  it('active teacher cannot list schoolStaff', () =>
+    assertFails(getDocs(collection(ctx.teacher, 'schoolStaff'))));
+  it('active teacher cannot get another staff member', () =>
+    assertFails(getDoc(doc(ctx.teacher, 'schoolStaff/stf-other'))));
+  it('active teacher cannot get a pending hire', () =>
+    assertFails(getDoc(doc(ctx.teacher, 'schoolStaff/stf-1'))));
+  it('active teacher reads own teacherAccess and assigned roster', async () => {
+    await assertSucceeds(getDoc(doc(ctx.teacher, 'teacherAccess/t@school.com')));
+    await assertSucceeds(getDoc(doc(ctx.teacher, 'studentRoster/R-1')));
+    await assertSucceeds(getDocs(query(collection(ctx.teacher, 'studentRoster'), where('class', '==', 'Play'), where('section', '==', 'Rawdah'))));
+  });
+  it('principal, manager, director and accounts still list schoolStaff', async () => {
+    await assertSucceeds(getDocs(collection(ctx.principal, 'schoolStaff')));
+    await assertSucceeds(getDocs(collection(ctx.manager, 'schoolStaff')));
+    await assertSucceeds(getDocs(collection(ctx.director, 'schoolStaff')));
+    await assertSucceeds(getDocs(collection(ctx.accounts, 'schoolStaff')));
+    await assertSucceeds(getDoc(doc(ctx.principal, 'schoolStaff/stf-other')));
+  });
+  it('active mobile-number teacher passes isTeacher and reads own staff + roster', async () => {
+    const email = '01837212912@teacher.annoorinternationalschool.com';
+    const mobile = env.authenticatedContext('mobileT', { email }).firestore();
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users/mobileT'), { role: 'teacher', status: 'active', email, staffId: 'mobileT' });
+      await setDoc(doc(db, `staffAccess/${email}`), { role: 'teacher', status: 'active', email });
+      await setDoc(doc(db, `teacherAccess/${email}`), { keys: ['S:Play|Rawdah'], staffId: 'mobileT' });
+      await setDoc(doc(db, 'schoolStaff/mobileT'), { status: 'active', name: 'Mobile Teacher', email, track: 'teacher' });
+    });
+    await assertSucceeds(getDoc(doc(mobile, 'schoolStaff/mobileT')));
+    await assertSucceeds(getDoc(doc(mobile, `teacherAccess/${email}`)));
+    await assertSucceeds(getDoc(doc(mobile, 'studentRoster/R-1')));
+    await assertFails(getDocs(collection(mobile, 'schoolStaff')));
+    await assertFails(getDoc(doc(mobile, 'schoolStaff/stf-other')));
+  });
+  it('teacher grant with missing status still counts as active, matching login normalizeGrant', async () => {
+    const email = 'legacygrant@teacher.annoorinternationalschool.com';
+    const legacy = env.authenticatedContext('legacyGrantT', { email }).firestore();
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, `staffAccess/${email}`), { role: 'teacher', email });
+      await setDoc(doc(db, `schoolStaff/legacyGrantT`), { status: 'active', name: 'Legacy Grant', email, track: 'teacher' });
+    });
+    await assertSucceeds(getDoc(doc(legacy, 'schoolStaff/legacyGrantT')));
+    await assertFails(getDocs(collection(legacy, 'schoolStaff')));
+  });
 });
 
 describe('inventory / assets', () => {

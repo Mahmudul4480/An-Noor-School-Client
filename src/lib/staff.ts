@@ -1,5 +1,5 @@
 import { classSectionLabel, parseClassSection } from './schoolConstants';
-import { collection, doc, getDocs, query, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc } from 'firebase/firestore';
 import { getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
 import { db, storage } from './firebase';
 import { isDemoLoginEnabled, waitForAuthUser } from './auth';
@@ -9,6 +9,7 @@ import { omitUndefined, toIsoString } from './utils';
 import { syncTeacherAccessFor } from './teacherAccess';
 import { writeActivity } from './activityLog';
 import { DUTY_TAG_LABELS } from './teacherTasks';
+import { ownStaffLookupIds } from './staffLookup';
 import type {
   DutyAssignment,
   DutyKind,
@@ -18,6 +19,8 @@ import type {
   StaffMember,
   StaffTrack,
 } from '../types';
+
+export { ownStaffLookupIds };
 
 const STAFF_COLLECTION = 'schoolStaff';
 const LOCAL_STAFF_KEY = 'an-noor-school-staff';
@@ -485,20 +488,69 @@ export function isClassCoordinator(person: StaffMember): boolean {
   return coordinatorDuties(person).length > 0;
 }
 
+function isPermissionDenied(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code ?? '';
+  return code === 'permission-denied' || code === 'firestore/permission-denied';
+}
+
+async function readOwnStaffDoc(id: string): Promise<StaffMember | null> {
+  try {
+    const snapshot = await getDoc(doc(db, STAFF_COLLECTION, id));
+    if (!snapshot.exists()) return null;
+    return normalizeStaff(snapshot.data() as StaffMember, snapshot.id);
+  } catch (error) {
+    // A missing legacy id is denied (resource is null, so the email match cannot pass).
+    if (isPermissionDenied(error)) return null;
+    throw error;
+  }
+}
+
+async function readLinkedStaffId(collectionName: string, id: string): Promise<string | undefined> {
+  if (!id) return undefined;
+  try {
+    const snapshot = await getDoc(doc(db, collectionName, id));
+    const staffId = snapshot.exists() ? snapshot.data()?.staffId : undefined;
+    return typeof staffId === 'string' && staffId.trim() ? staffId.trim() : undefined;
+  } catch (error) {
+    if (isPermissionDenied(error)) return undefined;
+    throw error;
+  }
+}
+
 export async function fetchStaffMemberForCurrentUser(): Promise<StaffMember | null> {
   const actor = getCurrentActor();
-  const people = await fetchStaffMembers();
   const email = actor.email.trim().toLowerCase();
-  if (email) {
-    const match = people.find((person) => person.email?.trim().toLowerCase() === email);
-    if (match) return match;
+
+  if (isDemoLoginEnabled) {
+    const people = await fetchStaffMembers();
+    if (email) {
+      const match = people.find((person) => person.email?.trim().toLowerCase() === email);
+      if (match) return match;
+    }
+    const name = actor.name.trim().toLowerCase();
+    if (name) {
+      const match = people.find(
+        (person) => person.track === 'teacher' && person.name.trim().toLowerCase() === name,
+      );
+      if (match) return match;
+    }
+    return null;
   }
-  const name = actor.name.trim().toLowerCase();
-  if (name) {
-    const match = people.find(
-      (person) => person.track === 'teacher' && person.name.trim().toLowerCase() === name,
-    );
-    if (match) return match;
+
+  const user = await waitForAuthUser();
+  const uid = user.uid || actor.uid;
+  const loginEmail = (user.email ?? email).trim().toLowerCase();
+  const staffIds = [
+    await readLinkedStaffId('users', uid),
+    loginEmail ? await readLinkedStaffId('teacherAccess', loginEmail) : undefined,
+    loginEmail ? await readLinkedStaffId('staffAccess', loginEmail) : undefined,
+  ];
+
+  for (const id of ownStaffLookupIds({ uid, email: loginEmail, staffIds })) {
+    const person = await readOwnStaffDoc(id);
+    if (!person) continue;
+    const personEmail = person.email?.trim().toLowerCase();
+    if (person.id === uid || !personEmail || personEmail === loginEmail) return person;
   }
   return null;
 }
@@ -513,13 +565,16 @@ export async function ensureTeacherStaff(input: {
   uid?: string;
   grantedBy: string;
   grantedAt: string;
-}): Promise<void> {
+}): Promise<string> {
   const email = input.email.trim().toLowerCase();
   const people = await fetchStaffMembers();
   const existing = people.find((person) => person.email?.trim().toLowerCase() === email);
   if (existing) {
     await syncTeacherAccessFor(existing);
-    return;
+    if (input.uid && !isDemoLoginEnabled) {
+      await setDoc(doc(db, 'users', input.uid), { staffId: existing.id, role: 'teacher', email }, { merge: true });
+    }
+    return existing.id;
   }
   const duty: DutyAssignment | null = input.className
     ? {
@@ -552,6 +607,11 @@ export async function ensureTeacherStaff(input: {
     createdAt: input.grantedAt,
   };
   await persistStaff(person);
+  if (input.uid && !isDemoLoginEnabled) {
+    await waitForAuthUser();
+    await setDoc(doc(db, 'users', input.uid), { staffId: person.id, role: 'teacher', email }, { merge: true });
+  }
+  return person.id;
 }
 
 /** `classLabel` may be "Play – Rawdah"; teachers of that section or of the whole class match. */

@@ -227,18 +227,26 @@ export function CoordinatorHub({ coordinator }: { coordinator: StaffMember }) {
   const [people, setPeople] = React.useState<StaffMember[]>([]);
   const [evaluations, setEvaluations] = React.useState<CoordinatorEvaluation[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [staffListDenied, setStaffListDenied] = React.useState(false);
   const [selected, setSelected] = React.useState<StaffMember | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
     try {
-      const [staff, reports] = await Promise.all([fetchStaffMembers(), fetchCoordinatorEvaluations()]);
-      setPeople(staff);
+      const reports = await fetchCoordinatorEvaluations().catch(() => [] as CoordinatorEvaluation[]);
       setEvaluations(reports.filter((item) => item.coordinatorId === coordinator.id));
+      try {
+        setPeople(await fetchStaffMembers());
+        setStaffListDenied(false);
+      } catch {
+        // Teachers cannot list schoolStaff. Keep the coordinator tab usable with an own-only fallback.
+        setPeople([coordinator]);
+        setStaffListDenied(true);
+      }
     } finally {
       setLoading(false);
     }
-  }, [coordinator.id]);
+  }, [coordinator]);
 
   React.useEffect(() => {
     load();
@@ -305,7 +313,11 @@ export function CoordinatorHub({ coordinator }: { coordinator: StaffMember }) {
           )}
         </div>
 
-        {under.length === 0 ? (
+        {staffListDenied ? (
+          <p className="py-8 text-center text-sm font-bold text-school-muted">
+            অন্য শিক্ষকদের তালিকা দেখার অনুমতি নেই। কো-অর্ডিনেটর মূল্যায়নের জন্য প্রিন্সিপাল অফিসের Staff Directory ব্যবহার করুন। আপনার নিজের ক্লাস ও শিক্ষার্থী ঠিক আছে।
+          </p>
+        ) : under.length === 0 ? (
           <p className="py-8 text-center text-sm font-bold text-school-muted">
             এই ক্লাসে এখনো class/subject teacher deploy হয়নি। Principal Office Staff Directory থেকে duty দিলে এখানে আসবে।
           </p>

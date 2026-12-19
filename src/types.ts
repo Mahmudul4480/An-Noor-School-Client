@@ -789,6 +789,8 @@ export interface StaffAccessGrant {
   className?: string;
   section?: string;
   uid?: string;
+  /** schoolStaff document id for this teacher, when known. */
+  staffId?: string;
 }
 
 export interface SchoolSettings {
