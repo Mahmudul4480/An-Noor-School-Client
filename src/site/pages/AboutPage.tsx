@@ -74,13 +74,14 @@ export default function AboutPage() {
             <p className="mt-3 text-base leading-relaxed text-navy-deep/85">{about.partnerNote}</p>
           </CreamCard>
           <CreamCard className="flex h-full flex-col">
-            <div className={portraitFrame}>
+            {/* Same 900×1158 frame as the cutout, so the full portrait shows (no face-only zoom). */}
+            <div className="relative aspect-[900/1158] w-full overflow-hidden rounded-2xl bg-gradient-to-b from-[#e8ebf8] to-[#fff6df]">
               <img
                 src="/site/principal-card.webp"
                 alt={`Portrait of ${site.principal.name}, Principal.`}
                 width={900}
                 height={1158}
-                className="absolute left-[-21%] top-[2%] h-auto w-[154%] max-w-none"
+                className="absolute inset-0 h-full w-full object-contain object-top"
                 loading="lazy"
               />
             </div>
